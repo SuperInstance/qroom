@@ -1,0 +1,12 @@
+schema qroom-sim-summary/v1
+ok true
+profile -
+log VERIFIED records 11 head a9fdb9f8051a4f02cbbb43783d5571abb3e518062fc2bdde8555802715f4aab7
+tape VERIFIED records 2 head 632f686ed6cfc92f5b7c2faaf3921d652849834d67bb1a5a7eb41ebf1ad5e0a1
+stage-rows 0
+frames 2
+frame 1 reconcile - tick=0 D0:unconfigured D1:unconfigured D2:unconfigured D3:unconfigured D4:unconfigured D5:unconfigured D6:unconfigured D7:unconfigured D8:unconfigured D9:unconfigured D10:unconfigured D11:unconfigured D12:unconfigured D13:unconfigured A0:unconfigured A1:unconfigured A2:unconfigured A3:unconfigured A4:unconfigured A5:unconfigured LED:unconfigured
+frame 2 tick - tick=0 D0:unconfigured D1:unconfigured D2:unconfigured D3:unconfigured D4:unconfigured D5:unconfigured D6:unconfigured D7:unconfigured D8:unconfigured D9:unconfigured D10:unconfigured D11:unconfigured D12:unconfigured D13:unconfigured A0:unconfigured A1:unconfigured A2:unconfigured A3:unconfigured A4:unconfigured A5:unconfigured LED:unconfigured
+refusals 1
+refusal 1 owner:l3-owner pipeline.stage no_profile stage=home before_rows=-
+problems 0

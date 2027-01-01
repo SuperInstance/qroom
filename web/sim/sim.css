@@ -1,0 +1,118 @@
+/* sim.css — the qroom L3 page shell. No framework, no webfont, no CDN. */
+
+:root {
+  --bg: #0f1216;
+  --panel: #161b21;
+  --line: #2c3038;
+  --ink: #c8d2dc;
+  --muted: #8a929c;
+  --accent: #7fd1c1;
+  --warn: #f0c674;
+  --bad: #e0726a;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 0 0 3rem;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+header, section.toolbar, main, footer { padding: 0 1.2rem; }
+
+h1 { font-size: 1.25rem; margin: 1.1rem 0 0.2rem; color: var(--accent); }
+h2 { font-size: 0.95rem; margin: 1.2rem 0 0.35rem; color: var(--accent); font-weight: 600; }
+.sub { margin: 0 0 0.7rem; color: var(--muted); max-width: 78ch; }
+
+.banner {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  padding: 0.5rem 0.7rem;
+  margin-bottom: 0.8rem;
+}
+.banner-line { color: var(--muted); }
+.banner-line:first-child { color: var(--ink); }
+.banner-refuse { color: var(--bad); font-weight: 700; margin-top: 0.3rem; }
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding-top: 0.2rem;
+  padding-bottom: 0.2rem;
+}
+.toolbar label { color: var(--muted); }
+.toolbar select, .toolbar input, .toolbar button {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: 0.3rem 0.5rem;
+  font: inherit;
+}
+.toolbar input { min-width: 18rem; }
+.toolbar button { cursor: pointer; }
+.toolbar button:hover { border-color: var(--accent); }
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 1.2rem;
+}
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+
+.visual {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  min-height: 260px;
+}
+.visual svg { display: block; }
+
+.pose-caption { color: var(--muted); }
+.caption { margin: 0.15rem 0; }
+
+.readout, .gap-note, .stage-table, .refusal-table, .timeline, .detail {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  padding: 0.5rem 0.7rem;
+}
+
+table { border-collapse: collapse; width: 100%; margin: 0.2rem 0 0.5rem; }
+th, td {
+  text-align: left;
+  padding: 0.18rem 0.4rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  font-size: 0.86rem;
+}
+th { color: var(--muted); font-weight: 600; cursor: pointer; white-space: nowrap; }
+th.sorted { color: var(--accent); }
+td { cursor: pointer; }
+tr.selected td { background: #22303a; }
+tr.refused td, td.refused { color: var(--bad); }
+
+.muted { color: var(--muted); font-size: 0.82rem; }
+.gap-line { color: var(--warn); font-size: 0.84rem; }
+.detail-line { color: var(--muted); font-size: 0.84rem; }
+.detail-line.refused { color: var(--bad); }
+
+.strip { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.cell {
+  background: #1c2128;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.72rem;
+  padding: 0.15rem 0.3rem;
+  cursor: pointer;
+}
+.cell.current { border-color: var(--accent); color: var(--accent); }
+.cell.linked { background: #22303a; }
+
+footer { margin-top: 1.5rem; color: var(--muted); font-size: 0.82rem; }
+footer p { max-width: 90ch; }
