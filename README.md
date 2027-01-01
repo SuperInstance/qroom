@@ -166,6 +166,35 @@ lines. [docs/THOR.md](docs/THOR.md) is the Thor and UNO Q measurement note.
 vessel converters and the Quilt sheet. [docs/qroomd.service](docs/qroomd.service)
 is a strict systemd unit.
 
+## The chain walker (replay tier)
+
+`web/qroom-chain.js` is a zero-dependency JS port of the log verifier: the
+same line format, the same preimage
+(`sha256(prev ‖ 0x00 ‖ "qroom-event-v1" ‖ 0x00 ‖ body ‖ 0x00)`, PROTOCOL §8),
+the same strict parser and the same canonical serialization a body must
+round-trip — so a browser can fold and verify a room's `events.log` (file
+lines *or* wire events with their `hash`, §8.1) with byte-parity to the
+kernel. Verdicts are kernel-aligned: `VERIFIED` (records, head), `BROKEN`
+(first break: seq, line, byte offset, reason, recorded-vs-expected hashes,
+kept/dropped exactly as `log.repaired` reports them), `REJECT` (io/parse).
+
+It ships KAT-locked, per the house rule that a walker without a KAT does not
+ship: `tools/l2-goldens/` holds golden fixtures cut from real rooms (live
+ticks, frozen-clock rollback, a denied approval arc, unicode/CRLF payloads,
+and the adversarial battery classes), the harness (`kat.mjs` — walker vs
+manifest expectations vs the `qroomd logs` oracle, on node 22 and 24), a
+browser-stub smoke for the page-context path, and the authority side
+(`crates/qroom-core/tests/l2_golden_agreement.rs` replays every fixture
+through `EventLog::open` under `cargo test`). The gate is 0 disagreements.
+
+Honest limits: the walker proves chain integrity, not length — a clean
+line-boundary shortening is indistinguishable without an external head anchor
+(`log.head` or any wire event's `hash`); pin state is not in the room log, so
+a replay page must pair the log with the observation tape; and `qroomd logs`
+is a chain-only oracle — it passes bodies whose own `seq` lies or that are not
+canonical, which the kernel and the walker cut (see §8 and the fixture
+manifests).
+
 ## Status
 
 | Phase | State |
