@@ -64,3 +64,33 @@ jobs:
           kill $DAEMON
           # the log must fold clean after a stop, with no repair needed
           $B logs --state "$STATE" --limit 1 > /dev/null
+      - name: boot one zoo profile end to end (arm-6dof, live sim clock)
+        env:
+          STATE: /tmp/qroom-ci-zoo
+        run: |
+          set -euo pipefail
+          B=./target/release/qroomd
+          mkfifo /tmp/qroom-stdin-zoo
+          (sleep 60 > /tmp/qroom-stdin-zoo &) ; \
+          $B --state "$STATE" serve --sim-profile arm-6dof --approval off --no-mdns \
+            --pairing-code 90211 --listen 127.0.0.1:8788 --until-stdin-close \
+            < /tmp/qroom-stdin-zoo > /tmp/qroom-zoo-banner.json 2>/tmp/qroom-zoo.err &
+          DAEMON=$!
+          trap 'kill $DAEMON 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            curl -fsS http://127.0.0.1:8788/health >/dev/null 2>&1 && break
+            sleep 0.25
+          done
+          grep -q '"profile":"arm-6dof"' /tmp/qroom-zoo-banner.json
+          grep -q '"sim":' /tmp/qroom-zoo-banner.json
+          curl -fsS http://127.0.0.1:8788/health | grep -q '"profile":"arm-6dof"'
+          TOKEN=$(curl -fsS -X POST http://127.0.0.1:8788/session \
+            -d '{"code":"90211","role":"owner","name":"ci-zoo"}' \
+            | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+          test -n "$TOKEN"
+          $B --room http://127.0.0.1:8788 --token "$TOKEN" install examples/arm-pick-place.json
+          $B --room http://127.0.0.1:8788 --token "$TOKEN" rpc pipeline.stage \
+            '{"stage":"grip","ops":[]}' > /dev/null
+          $B --state "$STATE" logs --observations > /dev/null
+          $B --state "$STATE" logs --limit 1 | head -1 > /dev/null
+          kill $DAEMON

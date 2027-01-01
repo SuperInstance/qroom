@@ -1473,11 +1473,20 @@ fn the_kernel_thread_serves_calls_and_stops_cleanly() {
         "the snapshot is taken with the subscription; nothing before it"
     );
     h.call("vitality.read", Json::Null, Some(sid));
-    assert!(
-        rx.recv_timeout(std::time::Duration::from_millis(300))
-            .is_err(),
-        "vitality.read appends nothing"
-    );
+    // Only observation frames may arrive here: the sim tape is an additive
+    // stream on the same subscription. Room events move only when the log
+    // moves, and vitality.read moves neither.
+    let mut room_events = 0;
+    let started = std::time::Instant::now();
+    while let Ok(f) = rx.recv_timeout(std::time::Duration::from_millis(300)) {
+        if f.bool("observation") != Some(true) {
+            room_events += 1;
+        }
+        if started.elapsed().as_millis() > 600 {
+            break;
+        }
+    }
+    assert_eq!(room_events, 0, "vitality.read appends nothing to the room");
     assert_eq!(
         h.snapshot().unwrap().get("room"),
         Some(&Json::s(h.room_id.clone()))
@@ -1510,14 +1519,14 @@ fn the_kernel_thread_serves_calls_and_stops_cleanly() {
 
 #[test]
 fn actions_are_listed_with_their_terms() {
-    assert_eq!(ACTIONS.len(), 23);
+    assert_eq!(ACTIONS.len(), 24);
     assert_eq!(
         ACTIONS
             .iter()
             .map(|a| a.name)
             .collect::<std::collections::BTreeSet<_>>()
             .len(),
-        23,
+        24,
         "names are unique"
     );
     for a in ACTIONS {
@@ -1538,7 +1547,7 @@ fn actions_are_listed_with_their_terms() {
     let r = rig("actions", ApprovalPolicy::Off);
     let snap = r.k.snapshot();
     let actions = snap.list("actions").unwrap();
-    assert_eq!(actions.len(), 23);
+    assert_eq!(actions.len(), 24);
     assert_eq!(
         (
             actions[0].str("name"),

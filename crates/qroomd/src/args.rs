@@ -26,6 +26,8 @@ pub enum Command {
     Probe {
         /// Simulate this model instead of probing.
         sim: Option<String>,
+        /// Print a hardware-zoo sim profile instead.
+        sim_profile: Option<String>,
     },
     /// Print the pairing code.
     Pair,
@@ -35,6 +37,8 @@ pub enum Command {
         since: u64,
         /// Most events to print.
         limit: Option<usize>,
+        /// Print the observation tape (`observations.jsonl`) instead.
+        observations: bool,
     },
     /// Call one action on a daemon.
     Rpc {
@@ -90,6 +94,8 @@ pub struct Serve {
     pub shell: bool,
     /// Simulate this board instead of probing (and the MCU is simulated too).
     pub sim: Option<String>,
+    /// Become a named hardware-zoo sim profile (one piece, one room).
+    pub sim_profile: Option<String>,
     /// Whether the simulated MCU plane ticks by real time (live) or only
     /// during trials (frozen, the 0.1 watchdog-starving artifact).
     pub sim_clock: SimClock,
@@ -142,6 +148,7 @@ const SERVE_FLAGS: &[&str] = &[
     "--approval",
     "--shell",
     "--sim",
+    "--sim-profile",
     "--sim-clock",
     "--ram",
     "--storage",
@@ -155,14 +162,19 @@ const SERVE_FLAGS: &[&str] = &[
 const GLOBAL_FLAGS: &[&str] = &["--state", "--room", "--token", "--help"];
 
 /// The switches of `serve` that take no value.
-const SERVE_SWITCHES: &[&str] = &["--shell", "--no-mdns", "--until-stdin-close"];
+const SERVE_SWITCHES: &[&str] = &[
+    "--shell",
+    "--no-mdns",
+    "--until-stdin-close",
+    "--observations",
+];
 
 /// The flags each command takes beyond the global ones.
 fn flags_of(cmd: Option<&str>) -> &'static [&'static str] {
     match cmd {
         Some("serve") => SERVE_FLAGS,
-        Some("probe") => &["--sim"],
-        Some("logs") => &["--since", "--limit"],
+        Some("probe") => &["--sim", "--sim-profile"],
+        Some("logs") => &["--since", "--limit", "--observations"],
         Some("rollback") => &["--reason"],
         Some("discover") => &["--seconds"],
         _ => &[],
@@ -306,7 +318,11 @@ pub fn parse(argv: &[String]) -> Result<Cli, String> {
                     Some((name.to_string(), url.to_string(), get("--model-token")))
                 }
             };
+            if sim.is_some() && get("--sim-profile").is_some() {
+                return Err("--sim and --sim-profile name one board: pick one".into());
+            }
             Command::Serve(Serve {
+                sim_profile: get("--sim-profile").filter(|v| !v.is_empty()),
                 listen: get("--listen")
                     .map(|v| {
                         v.parse::<SocketAddr>()
@@ -331,7 +347,10 @@ pub fn parse(argv: &[String]) -> Result<Cli, String> {
                 until_stdin_close: has("--until-stdin-close"),
             })
         }
-        "probe" => Command::Probe { sim: get("--sim") },
+        "probe" => Command::Probe {
+            sim: get("--sim"),
+            sim_profile: get("--sim-profile"),
+        },
         "pair" => Command::Pair,
         "logs" => Command::Logs {
             since: get("--since")
@@ -341,6 +360,7 @@ pub fn parse(argv: &[String]) -> Result<Cli, String> {
             limit: get("--limit")
                 .map(|v| v.parse::<usize>().map_err(|_| "--limit must be a number"))
                 .transpose()?,
+            observations: has("--observations"),
         },
         "rpc" => {
             need_room(&global)?;
@@ -420,12 +440,12 @@ pub fn usage() -> String {
 usage: qroomd <command> [options]          global: --state DIR  --room http://host:port  --token BEARER
 
   serve    run the daemon      [--listen ADDR=127.0.0.1:8787; a LAN bind is an explicit opt-in, e.g. --listen 0.0.0.0:8787] [--approval required|off] [--shell]
-                               [--sim uno-q|ventuno-q [--ram MB --storage MB]] [--sim-clock live|frozen]
+                               [--sim uno-q|ventuno-q [--ram MB --storage MB]] [--sim-profile uno-q|arm-6dof|rover-2wd|forge-line|gantry-estop] [--sim-clock live|frozen]
                                [--model NAME=http://.../v1/chat/completions]
                                [--pairing-code 123456] [--no-mdns] [--instance NAME] [--until-stdin-close]
-  probe    print the board      [--sim uno-q|ventuno-q]
+  probe    print the board      [--sim uno-q|ventuno-q] [--sim-profile NAME]
   pair     print the pairing code from --state
-  logs     print the event log  [--since N=1] [--limit N]
+  logs     print the event log  [--since N=1] [--limit N] [--observations (the sim tape instead)]
   rpc      call an action      <action> [JSON-ARGS]
   apps     list apps
   install  stage an app        <file.json>       trial | promote | rollback [--reason WHY]
@@ -587,7 +607,8 @@ mod tests {
                 .command,
             Command::Logs {
                 since: 5,
-                limit: Some(3)
+                limit: Some(3),
+                observations: false
             }
         );
         assert_eq!(
@@ -597,11 +618,39 @@ mod tests {
         assert_eq!(
             p(&["probe", "--sim", "ventuno-q"]).unwrap().command,
             Command::Probe {
-                sim: Some("ventuno-q".into())
+                sim: Some("ventuno-q".into()),
+                sim_profile: None
             }
         );
         assert_eq!(p(&["version"]).unwrap().command, Command::Version);
         assert_eq!(p(&["help"]).unwrap().command, Command::Help);
+        // zoo: --sim-profile selects a hardware-zoo board; --observations reads the tape
+        let Command::Serve(z) = p(&["serve", "--sim-profile", "arm-6dof"]).unwrap().command else {
+            panic!()
+        };
+        assert_eq!(z.sim_profile.as_deref(), Some("arm-6dof"));
+        assert_eq!(z.sim, None);
+        assert_eq!(
+            p(&["serve", "--sim", "uno-q", "--sim-profile", "arm-6dof"]).unwrap_err(),
+            "--sim and --sim-profile name one board: pick one"
+        );
+        assert_eq!(
+            p(&["logs", "--observations"]).unwrap().command,
+            Command::Logs {
+                since: 1,
+                limit: None,
+                observations: true
+            }
+        );
+        assert_eq!(
+            p(&["probe", "--sim-profile", "gantry-estop"])
+                .unwrap()
+                .command,
+            Command::Probe {
+                sim: None,
+                sim_profile: Some("gantry-estop".into())
+            }
+        );
         assert_eq!(p(&[]).unwrap().command, Command::Help);
         assert_eq!(p(&["serve", "--help"]).unwrap().command, Command::Help);
         let roomy = ["--room", "http://10.0.0.5:8787", "--token", "t", "whoami"];

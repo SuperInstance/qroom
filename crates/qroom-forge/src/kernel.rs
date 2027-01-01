@@ -131,6 +131,13 @@ pub struct KernelConfig {
     /// Whether a simulated MCU plane ticks by real time (Live) or only during
     /// trials (Frozen, the 0.1 artifact).
     pub sim_clock: SimClock,
+    /// A hardware-zoo sim profile: this room is one named simulated piece
+    /// (`serve --sim-profile NAME`). None on the plain Q boards.
+    pub sim_profile: Option<qroom_hal::SimProfile>,
+    /// Whether the observation tape is written: sim pin/actuator frames,
+    /// hash-chained like the log, in `observations.jsonl` beside the room
+    /// log. A side tape, not the room.
+    pub observe: bool,
 }
 
 impl KernelConfig {
@@ -148,6 +155,8 @@ impl KernelConfig {
             shell_enabled: false,
             model: None,
             sim_clock: SimClock::default(),
+            sim_profile: None,
+            observe: true,
         }
     }
 }
@@ -190,6 +199,7 @@ pub const ACTIONS: &[ActionSpec] = &[
     ActionSpec { name: "approval.decide", perm: Perm::Manage, dangerous: false, doc: "Grant or decline a pending approval. args: {id, approve}" },
     ActionSpec { name: "session.whoami", perm: Perm::Read, dangerous: false, doc: "The calling session." },
     ActionSpec { name: "session.close", perm: Perm::Read, dangerous: false, doc: "Close the calling session." },
+    ActionSpec { name: "pipeline.stage", perm: Perm::Operate, dangerous: false, doc: "Record a zoo pipeline stage; ops run against the profile. args: {stage, note?, ops?}" },
 ];
 
 /// Look an action up.
@@ -580,6 +590,16 @@ pub struct Kernel {
     /// The model this kernel may spend calls on.
     pub model: Option<Arc<dyn Model + Send + Sync>>,
     started: Stamp,
+    /// The zoo profile, when this room is one (`cfg.sim_profile`).
+    pub profile: Option<qroom_hal::SimProfile>,
+    /// True while a latched stop (the gantry estop arc) holds the gated pins.
+    pub latched: bool,
+    /// The observation tape: a second chain carrying frames, not decisions.
+    obs: Option<EventLog>,
+    /// The last appended frame body, for change dedup.
+    obs_last: Option<String>,
+    /// Kernel ticks since start — the sampling period counter.
+    obs_ticks: u64,
 }
 
 impl Kernel {
@@ -622,6 +642,11 @@ impl Kernel {
             forge_runs: 0,
             model: None,
             started,
+            profile: None,
+            latched: false,
+            obs: None,
+            obs_last: None,
+            obs_ticks: 0,
         };
         k.board = k.cfg.board.clone();
         k.model = k.cfg.model.clone();
@@ -717,6 +742,33 @@ impl Kernel {
             k.set_code(&code, &file)?;
         }
         k.reconcile()?;
+        k.profile = k.cfg.sim_profile.clone();
+        if k.cfg.observe {
+            let opened =
+                EventLog::open(&k.cfg.state_dir.join("observations.jsonl"), k.cfg.sync_each);
+            match opened {
+                Ok(tape) => {
+                    if let Some(r) = tape.recovered.clone() {
+                        k.emit(
+                            "obs.repaired",
+                            Json::obj(vec![
+                                ("kept", Json::i(r.kept as i64)),
+                                ("dropped", Json::i(r.dropped as i64)),
+                                ("reason", Json::s(r.reason)),
+                            ]),
+                        )?;
+                    }
+                    k.obs = Some(tape);
+                    k.observe("reconcile", vec![]);
+                }
+                Err(e) => {
+                    k.emit(
+                        "obs.unavailable",
+                        Json::obj(vec![("message", Json::s(e.to_string()))]),
+                    )?;
+                }
+            }
+        }
         Ok(k)
     }
 
@@ -874,6 +926,14 @@ impl Kernel {
                 }
             }
             "forge.trace" => self.forge_runs += 1,
+            // The latch is a folded fact of the log: the estop event latches
+            // the room, the keyed reset event clears it. Replay needs no
+            // profile to know it — the event says its own effect.
+            "pipeline.stage" => {
+                if let Some(l) = d.bool("latched_after") {
+                    self.latched = l;
+                }
+            }
             _ => {}
         }
     }
@@ -937,6 +997,7 @@ impl Kernel {
                 ),
             ]),
         )?;
+        self.observe("reconcile", vec![]);
         Ok(())
     }
 
@@ -952,6 +1013,10 @@ impl Kernel {
     /// Housekeeping: expire approvals, watch the heartbeat. Call regularly.
     pub fn tick(&mut self) {
         let now = self.now_ms();
+        self.obs_ticks += 1;
+        if self.obs_ticks % 4 == 0 {
+            self.observe("tick", vec![]);
+        }
         let expired: Vec<u64> = self
             .approvals
             .iter()
@@ -1203,6 +1268,34 @@ impl Kernel {
                 Gate::Failed(c, m) => return Receipt::fail(seq0, c, m),
             }
         }
+        // The zoo danger gate: on a profiled board, operating a gated pin or
+        // running a gated pipeline stage waits for the owner's approval too,
+        // and everything gated is refused while the room is latched to a stop.
+        let gated_zoo = match (self.profile.as_ref(), action) {
+            (Some(p), "hal.write") | (Some(p), "hal.pwm") => {
+                args.str("pin").is_some_and(|pin| p.gates_pin(pin))
+            }
+            (Some(_), "pipeline.stage") => self.pipeline_stage_gated(&args),
+            _ => false,
+        };
+        if gated_zoo {
+            let blocked = self.latched && !self.zoo_latch_clear_ok(action, &args);
+            if blocked {
+                return Receipt::fail(
+                    seq0,
+                    "latched",
+                    "the room is latched to a stop: gated acts wait for the keyed reset",
+                );
+            }
+            match self.gate(action, &args, sid, role) {
+                Gate::Allowed => {}
+                Gate::Denied => {
+                    return Receipt::fail(seq0, "approval_denied", "the owner declined this call")
+                }
+                Gate::Pending(id) => return Receipt::pending(self.log.len() as u64, id),
+                Gate::Failed(c, m) => return Receipt::fail(seq0, c, m),
+            }
+        }
         let actor = format!("{role}#{sid}");
         let result = match action {
             "board.profile" => Ok(self.board.to_json()),
@@ -1211,6 +1304,7 @@ impl Kernel {
             "hal.read" => self.act_hal_read(&args),
             "hal.write" => self.act_hal_write(&args),
             "hal.pwm" => self.act_hal_pwm(&args),
+            "pipeline.stage" => self.act_pipeline_stage(&args, &actor, gated_zoo),
             "sensor.read" => self.act_sensor(&args),
             "app.list" => Ok(self.act_app_list()),
             "app.install" => self.act_install(&args, &actor),
@@ -1283,6 +1377,7 @@ impl Kernel {
             .and_then(Level::parse)
             .ok_or_else(|| bad("bad_args", "hal.write needs level low|high|float"))?;
         self.bridge.write(pin, level).map_err(hal_fail)?;
+        self.observe("operate", vec![("pin", Json::s(pin))]);
         Ok(self
             .bridge
             .read(pin)
@@ -1298,12 +1393,226 @@ impl Kernel {
             .uint("duty")
             .filter(|d| *d <= 255)
             .ok_or_else(|| bad("bad_args", "hal.pwm needs duty 0..=255"))? as u8;
+        if let Some((min, max)) = self.profile.as_ref().and_then(|p| p.range_of(pin)) {
+            if (duty as u32) < min || (duty as u32) > max {
+                return Err(bad(
+                    "out_of_range",
+                    format!("pin {pin} accepts duty {min}..={max}; {duty} is past its stop"),
+                ));
+            }
+        }
         self.bridge.pwm(pin, duty).map_err(hal_fail)?;
+        self.observe("operate", vec![("pin", Json::s(pin))]);
         Ok(self
             .bridge
             .read(pin)
             .map(|s| s.to_json())
             .unwrap_or(Json::Null))
+    }
+
+    /// While latched, gated acts are refused — except the stage that
+    /// clears the latch itself, which must reach its key and approval checks.
+    fn zoo_latch_clear_ok(&self, action: &str, args: &Json) -> bool {
+        match (self.profile.as_ref(), action, args.str("stage")) {
+            (Some(p), "pipeline.stage", Some(stage)) => {
+                p.danger.latch_clear_stage.as_deref() == Some(stage)
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether a pipeline.stage call touches anything approval-gated.
+    /// A stage the profile names ungated (the estop stage: safety law) is
+    /// never gated, not even when its ops drive gated pins to safety.
+    fn pipeline_stage_gated(&self, args: &Json) -> bool {
+        let Some(p) = &self.profile else {
+            return false;
+        };
+        let Some(stage) = args.str("stage") else {
+            return false;
+        };
+        if p.stage_ungated(stage) {
+            return false;
+        }
+        if p.stage_gated(stage) {
+            return true;
+        }
+        args.list("ops").is_some_and(|ops| {
+            ops.iter()
+                .filter_map(|o| o.str("pin"))
+                .any(|pin| p.gates_pin(pin))
+        })
+    }
+
+    /// Record a zoo pipeline stage: validate against the profile, run the
+    /// ops, append the stage event. The spreadsheet view reads these events;
+    /// the observation frame appended with them carries the pin truth.
+    fn act_pipeline_stage(&mut self, args: &Json, actor: &str, was_gated: bool) -> ActResult {
+        let Some(p) = self.profile.clone() else {
+            return Err(bad(
+                "no_profile",
+                "this room runs no zoo profile: pipeline.stage needs serve --sim-profile NAME",
+            ));
+        };
+        let stage = args
+            .str("stage")
+            .ok_or_else(|| bad("bad_args", "pipeline.stage needs {stage, note?, ops?}"))?;
+        let Some(index) = p.stage_index(stage) else {
+            return Err(bad(
+                "unknown_stage",
+                format!(
+                    "no stage {stage:?} on {}; the pipeline is {}",
+                    p.id,
+                    p.pipeline.join(" -> ")
+                ),
+            ));
+        };
+        if self.latched
+            && !p.stage_ungated(stage)
+            && p.danger.latch_clear_stage.as_deref() != Some(stage)
+        {
+            let clear = p
+                .danger
+                .latch_clear_stage
+                .as_deref()
+                .unwrap_or("the reset stage");
+            return Err(bad(
+                "latched",
+                format!("the room is latched to a stop: only {clear} clears it"),
+            ));
+        }
+        if p.stage_keyed(stage) {
+            // The sim-key: a pin driven high one call before the stage runs.
+            // Honestly a sequence, not a physical key switch.
+            let key = p.danger.key_pin.clone().unwrap_or_default();
+            let high = self.bridge.read(&key).map_err(hal_fail)?.level == Some(Level::High);
+            if !high {
+                return Err(bad(
+                    "key_required",
+                    format!(
+                        "stage {stage:?} needs the sim-key {key} driven high first: two calls, the key then the stage"
+                    ),
+                ));
+            }
+        }
+        let ops: Vec<Json> = args.list("ops").map(|l| l.to_vec()).unwrap_or_default();
+        let mut done: Vec<Json> = Vec::new();
+        for op in &ops {
+            let pin = op.str("pin").ok_or_else(|| {
+                bad(
+                    "bad_args",
+                    "every pipeline.stage op needs {pin, duty} or {pin, level}",
+                )
+            })?;
+            let present = p.board.mcu.as_ref().is_some_and(|m| m.pin(pin).is_some());
+            if !present {
+                return Err(bad("no_pin", format!("no pin {pin} on the {} board", p.id)));
+            }
+            if let Some(duty) = op.uint("duty") {
+                if duty > 255 {
+                    return Err(bad(
+                        "bad_args",
+                        format!("op on {pin}: duty must be 0..=255"),
+                    ));
+                }
+                if let Some((min, max)) = p.range_of(pin) {
+                    if duty < min || duty > max {
+                        return Err(bad(
+                            "out_of_range",
+                            format!(
+                                "pin {pin} accepts duty {min}..={max}; {duty} is past its stop"
+                            ),
+                        ));
+                    }
+                }
+                self.bridge.pwm(pin, duty as u8).map_err(hal_fail)?;
+                done.push(Json::obj(vec![
+                    ("pin", Json::s(pin)),
+                    ("duty", Json::i(duty as i64)),
+                ]));
+            } else if let Some(level) = op.str("level").and_then(Level::parse) {
+                self.bridge.write(pin, level).map_err(hal_fail)?;
+                done.push(Json::obj(vec![
+                    ("pin", Json::s(pin)),
+                    ("level", Json::s(level.name())),
+                ]));
+            } else {
+                return Err(bad(
+                    "bad_args",
+                    "every pipeline.stage op needs {pin, duty} or {pin, level}",
+                ));
+            }
+        }
+        let latched_after = if p.danger.latch_on_stage.as_deref() == Some(stage) {
+            true
+        } else if p.danger.latch_clear_stage.as_deref() == Some(stage) {
+            false
+        } else {
+            self.latched
+        };
+        let touches_gated = done
+            .iter()
+            .filter_map(|d| d.str("pin"))
+            .any(|pin| p.gates_pin(pin));
+        self.emit_as(
+            actor,
+            "pipeline.stage",
+            Json::obj(vec![
+                ("stage", Json::s(stage)),
+                ("index", Json::i(index as i64)),
+                ("of", Json::i(p.pipeline.len() as i64)),
+                (
+                    "note",
+                    args.str("note")
+                        .map_or(Json::Null, |n| Json::s(n.to_string())),
+                ),
+                ("ops", Json::arr(done)),
+                (
+                    "gated",
+                    Json::Bool(!p.stage_ungated(stage) && (was_gated || touches_gated)),
+                ),
+                ("latched", Json::Bool(self.latched)),
+                ("latched_after", Json::Bool(latched_after)),
+            ]),
+        )
+        .map_err(|e| bad("io", e.to_string()))?;
+        self.observe("stage", vec![("stage", Json::s(stage))]);
+        Ok(Json::obj(vec![
+            ("stage", Json::s(stage)),
+            ("latched", Json::Bool(self.latched)),
+            ("mcu", self.bridge.info().to_json()),
+        ]))
+    }
+
+    /// Append one observation frame to the side tape (`observations.jsonl`):
+    /// the same line discipline as the room log — `<json> <hash>` chained —
+    /// but frames, not decisions. Best-effort: a frame that cannot be written
+    /// is dropped (the tape shows a gap; its chain stays valid). A frame
+    /// identical to the last one is not appended twice.
+    fn observe(&mut self, trigger: &str, extra: Vec<(&'static str, Json)>) {
+        let Some(log) = self.obs.as_mut() else {
+            return;
+        };
+        let mut data: Vec<(&str, Json)> = vec![
+            ("trigger", Json::s(trigger)),
+            ("mcu", self.bridge.info().to_json()),
+        ];
+        data.extend(extra);
+        let j = Json::obj(data);
+        if self.obs_last.as_deref() == Some(j.to_string().as_str()) {
+            return;
+        }
+        if let Ok((ev, h)) = log.append_hashed(
+            "obs.frame",
+            "system",
+            j.clone(),
+            Stamp::now(self.clock.as_ref()),
+        ) {
+            self.obs_last = Some(j.to_string());
+            let mut wire = ev.to_wire(&h);
+            wire.set_in_place("observation", Json::Bool(true));
+            self.subscribers.retain(|s| s.tx.send(wire.clone()).is_ok());
+        }
     }
 
     fn act_sensor(&mut self, args: &Json) -> ActResult {
@@ -1554,6 +1863,7 @@ impl Kernel {
                 Json::obj(vec![("error", e.to_json())]),
             );
         }
+        self.observe("deploy", vec![]);
         Ok(rj)
     }
 
@@ -1631,6 +1941,7 @@ impl Kernel {
                 .map_err(|e| bad("io", e.to_string()))?;
                 let wd = dep.watchdog_ms;
                 self.arm_watchdog(wd);
+                self.observe("deploy", vec![]);
                 Ok(Json::obj(vec![
                     (
                         "active",
@@ -1685,6 +1996,7 @@ impl Kernel {
                 ]),
             )
             .map_err(|e| bad("io", e.to_string()))?;
+            self.observe("deploy", vec![]);
             return Ok(Json::obj(vec![
                 ("active", Json::Null),
                 ("previous", Json::Null),
@@ -1716,6 +2028,7 @@ impl Kernel {
         .map_err(|e| bad("io", e.to_string()))?;
         let wd = to.watchdog_ms;
         self.arm_watchdog(wd);
+        self.observe("deploy", vec![]);
         Ok(Json::obj(vec![
             ("active", Self::deployed_json(&to)),
             ("previous", Json::Null),
@@ -1999,6 +2312,68 @@ impl Kernel {
             ),
             ("forge_runs", Json::i(self.forge_runs as i64)),
             (
+                "profile",
+                self.profile.as_ref().map_or(Json::Null, |p| {
+                    Json::obj(vec![
+                        ("id", Json::s(p.id.clone())),
+                        ("label", Json::s(p.label.clone())),
+                        ("sim", Json::s(p.sim.clone())),
+                        (
+                            "pipeline",
+                            Json::arr(p.pipeline.iter().map(|s| Json::s(s.clone())).collect()),
+                        ),
+                        (
+                            "gate_operate_on",
+                            Json::arr(
+                                p.danger
+                                    .gate_operate_on
+                                    .iter()
+                                    .map(|x| Json::s(x.clone()))
+                                    .collect(),
+                            ),
+                        ),
+                        (
+                            "gated_stages",
+                            Json::arr(
+                                p.danger
+                                    .gated_stages
+                                    .iter()
+                                    .map(|x| Json::s(x.clone()))
+                                    .collect(),
+                            ),
+                        ),
+                        (
+                            "ungated_stages",
+                            Json::arr(
+                                p.danger
+                                    .ungated_stages
+                                    .iter()
+                                    .map(|x| Json::s(x.clone()))
+                                    .collect(),
+                            ),
+                        ),
+                        (
+                            "keyed_stages",
+                            Json::arr(
+                                p.danger
+                                    .keyed_stages
+                                    .iter()
+                                    .map(|x| Json::s(x.clone()))
+                                    .collect(),
+                            ),
+                        ),
+                        (
+                            "key_pin",
+                            p.danger
+                                .key_pin
+                                .as_ref()
+                                .map_or(Json::Null, |k| Json::s(k.clone())),
+                        ),
+                        ("latched", Json::Bool(self.latched)),
+                    ])
+                }),
+            ),
+            (
                 "actions",
                 Json::arr(
                     ACTIONS
@@ -2033,6 +2408,12 @@ impl Kernel {
                     .map_or(Json::Null, |a| Json::s(a.app.clone())),
             ),
             ("uptime_ms", Json::i(self.now_ms() as i64)),
+            (
+                "profile",
+                self.profile
+                    .as_ref()
+                    .map_or(Json::Null, |p| Json::s(p.id.clone())),
+            ),
         ])
     }
 }
@@ -2566,7 +2947,7 @@ mod tests {
 
     #[test]
     fn actions_are_declared_and_the_wire_shapes_are_stable() {
-        assert_eq!(ACTIONS.len(), 23);
+        assert_eq!(ACTIONS.len(), 24);
         assert_eq!(action_spec("app.promote").unwrap().perm, Perm::Promote);
         assert!(
             action_spec("app.promote").unwrap().dangerous

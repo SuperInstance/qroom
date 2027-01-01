@@ -1,0 +1,65 @@
+{
+  "manifest": {
+    "app": "arm-pick-place",
+    "version": "0.1.0",
+    "title": "Pick-place gripper (arm-6dof sim)",
+    "components": ["mcu"],
+    "needs": ["rtos_sketch", "gpio_read", "gpio_write"],
+    "flash_kb": 4,
+    "ram_mb": 0,
+    "storage_mb": 1,
+    "health": {
+      "settle_ms": 100,
+      "heartbeat_ms": 500,
+      "watchdog_ms": 5000,
+      "tests": [
+        {
+          "name": "grip",
+          "steps": [
+            { "set": { "pin": "PART", "level": "high" } },
+            { "expect": { "pin": "GRIP", "level": "high", "within_ms": 300 } },
+            { "set": { "pin": "PART", "level": "low" } },
+            { "wait": { "ms": 50 } },
+            { "expect": { "pin": "GRIP", "level": "low", "within_ms": 300 } }
+          ]
+        },
+        {
+          "name": "estop",
+          "steps": [
+            { "set": { "pin": "PART", "level": "high" } },
+            { "expect": { "pin": "GRIP", "level": "high", "within_ms": 300 } },
+            { "set": { "pin": "ESTOP", "level": "high" } },
+            { "wait": { "ms": 50 } },
+            { "expect": { "pin": "GRIP", "level": "low", "within_ms": 300 } },
+            { "expect": { "pin": "LED", "level": "low", "within_ms": 300 } }
+          ]
+        }
+      ]
+    }
+  },
+  "sketch": {
+    "name": "arm-grip",
+    "tick_ms": 20,
+    "inputs": [
+      { "name": "part", "digital": { "pin": "PART" } },
+      { "name": "stop", "digital": { "pin": "ESTOP" } }
+    ],
+    "rules": [
+      {
+        "id": "part",
+        "when": { "input": "part", "op": "==", "value": 1 },
+        "then": [{ "set": { "pin": "GRIP", "level": "high" } }],
+        "else": [{ "set": { "pin": "GRIP", "level": "low" } }]
+      },
+      {
+        "id": "stop",
+        "when": { "input": "stop", "op": "==", "value": 1 },
+        "then": [
+          { "set": { "pin": "GRIP", "level": "low" } },
+          { "set": { "pin": "LED", "level": "low" } }
+        ],
+        "else": [{ "set": { "pin": "LED", "level": "high" } }]
+      }
+    ]
+  }
+}

@@ -191,6 +191,16 @@ monitor may read without pairing.
 | `approval.decide` | manage | | `{id, approve}` → `{id, approve, action}` |
 | `session.whoami` | read | | `null` → the session |
 | `session.close` | read | | `null` → `{closed: id}` |
+| `pipeline.stage` | operate | profiled | `{stage, note?, ops?}` → `{stage, latched, mcu}` — zoo profiles only: validate the stage against the profile, run its ops, append the `pipeline.stage` event (§8.2, docs/ZOO.md) |
+
+On a `--sim-profile` board, `hal.write`/`hal.pwm` on a **gated pin** and a
+`pipeline.stage` that touches one (or is a gated stage) wait for the owner
+through the same gate as a dangerous action — `202 approval_required`, one
+grant, one call — even though the action itself is not listed dangerous.
+A stage the profile names ungated (a `gantry-estop` estop: safety law)
+never waits. Out-of-range duty is `out_of_range`; unknown pins on a profile
+board are `no_pin`, named. While the room is latched, every gated act is
+`latched`, and only the keyed reset clears it.
 
 Pin modes are `unconfigured`, `input`, `output`, `pwm`. Slots are `a`, `b`,
 `stage`. `hal.write` and `hal.pwm` are refused (`busy`) while a running sketch
@@ -440,6 +450,33 @@ using the same values. Receipts (call responses) keep `seq` only.
 
 `actor` is `system`, `watchdog`, or `<role>#<session id>`. `seq` is 1-based.
 
+### 8.2 The observation tape (`observations.jsonl`)
+
+Pin state is not in the room log — writes and sim ticks are MCU-plane truth
+(CHARTER). The observation tape is the side record that closes that gap on
+simulated boards: `qroom_core::log::EventLog` reused as a second chain, its
+own genesis, the same `<json> <hash>` line discipline, torn tails cut and
+reported (`obs.repaired`). It is a tape, not the room: backups of the room
+are still copies of the state directory, and the room log never waits on it.
+
+Each line is an `obs.frame` by `system` with
+`data: {trigger, stage?, pin?, mcu}` — `mcu` being the full `mcu.info`
+self-description including every pin (`{pin, mode, level, duty?}`).
+Triggers: `reconcile` (boot), `operate` (pin writes), `deploy`
+(trial/promote/rollback), `stage` (a pipeline stage ran), `tick` (≈ once a
+second on the wall clock while the kernel runs). A frame identical to the
+last is not written again. Frames ride `/room/ws` with
+`"observation": true` (§10); `qroomd logs --observations` prints them with
+the same chain walk as `logs`.
+
+**Limits** — replay reconstructs a frame's state, never a motion between
+frames; identical consecutive frames prove only that the state held;
+analog truth is duty 0..=255 and ternary levels (no encoders, no odometry);
+a frame that cannot be written is dropped (the chain stays valid, the gap
+shows in `seq`/`ms`); with a sketch running the tape grows ≈ 1 MB per 20
+minutes and 0.1 does not rotate it. The rendering law follows: draw only
+what a frame proves.
+
 ## 9. Snapshot and health
 
 `GET /room` (and the first WebSocket frame) is the whole room in one object:
@@ -457,6 +494,7 @@ using the same values. Receipts (call responses) keep `seq` only.
 | `policy` | `{approval: required\|off, shell}` |
 | `experience` | the trace memory's summary, or `null` |
 | `forge_runs` | |
+| `profile` | zoo rooms only: `{id, label, sim, pipeline, gate_operate_on, gated_stages, ungated_stages, keyed_stages, key_pin, latched}` — the room's sim profile, slim (§8.2, docs/ZOO.md); `null` otherwise |
 | `actions` | the table in §5: `{name, perm, dangerous, doc}` |
 
 Vitality bands: `nominal`, `warm`, `hot`, `critical`, with hysteresis 0.08
@@ -479,7 +517,9 @@ The session, in order:
 1. The server sends the **snapshot** (one text frame, as `GET /room`).
 2. Then every event as it is appended — the same object as `log.read` returns:
    the record body plus its chain `hash` and `seq` (§8.1), so a page can verify
-   liveness from the stream alone, without polling the log file.
+   liveness from the stream alone, without polling the log file. Observation
+   tape frames (§8.2) ride the same stream with `"observation": true` added;
+   their `seq` numbers the tape's own chain, not the room log's.
 3. A client text frame `{"id": 7, "action": "hal.read", "args": {"pin": "D2"}}`
    gets the receipt with `id` copied in.
 4. The server pings every 20 s (`hb`) and answers pings with pongs.
@@ -593,9 +633,9 @@ qroomd <command> [options]      global: --state DIR  --room http://host:port  --
 | Command | | Reads |
 | --- | --- | --- |
 | `serve` | the daemon | — |
-| `probe [--sim MODEL]` | the board profile, as JSON | the machine |
+| `probe [--sim MODEL] [--sim-profile NAME]` | the board profile, or a whole zoo profile, as JSON | the machine |
 | `pair` | the current pairing code | `state/pairing.code` |
-| `logs [--since N] [--limit N]` | the log, chain verified | `state/events.log` |
+| `logs [--since N] [--limit N] [--observations]` | the log, chain verified; `--observations` prints the observation tape instead | `state/events.log` · `state/observations.jsonl` |
 | `rpc <action> [JSON]` | one action | a daemon |
 | `apps` · `install <file>` · `trial` · `promote` · `rollback [--reason WHY]` | the lifecycle | a daemon |
 | `forge <task.json>` | the forge | a daemon |
@@ -612,8 +652,10 @@ required|off` (default `required`), `--shell`, `--sim uno-q|ventuno-q
 kernel thread advances the simulated MCU plane by real elapsed time, so a
 promoted sketch heartbeats on its own and the wall watchdog sees it; `frozen`
 keeps the 0.1 artifact where only trials advance simulated time, which rolls
-a healthy app back about `watchdog_ms` after promotion), `--model
-NAME=http://…`, `--model-token`, `--pairing-code 123456`, `--no-mdns`,
+a healthy app back about `watchdog_ms` after promotion), `--sim-profile NAME`
+(`uno-q|arm-6dof|rover-2wd|forge-line|gantry-estop`: the room becomes one
+hardware-zoo sim profile — one piece, one daemon, one state directory;
+mutually exclusive with `--sim`, docs/ZOO.md), `--model NAME=http://…`, `--model-token`, `--pairing-code 123456`, `--no-mdns`,
 `--instance NAME`, `--until-stdin-close`.
 
 A remote command needs `--room` and `--token` (or the environment); an unknown
@@ -622,7 +664,9 @@ Every command prints JSON on stdout and diagnostics on stderr; the exit code is
 0 on `ok`, 1 on a refusal, 2 on a usage error.
 
 `serve` prints one banner line — `{room, listen, board, board_source,
-mcu_plane, sim_clock, approval, shell, pairing_code, mdns, state, page}` — and the pairing
+profile, sim, observation, mcu_plane, sim_clock, approval, shell, pairing_code,
+mdns, state, page}` (`profile` is the zoo id or null; `sim` is the standing
+simulation label; `observation` names the tape file) — and the pairing
 code in it is the only time it is shown there: after the first pairing it has
 rotated, and `qroomd pair` is how to read the current one. It runs until a
 signal; `--until-stdin-close` is for tests and supervisors only (systemd hands a

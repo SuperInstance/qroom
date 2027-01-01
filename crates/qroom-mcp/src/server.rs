@@ -65,6 +65,7 @@ pub fn tools() -> Vec<Tool> {
         Tool { name: "app_promote", description: "Promote the staged build that passed its trial to the inactive boot slot. Waits for the owner's approval when required.", schema: schema(vec![], &[]), action: "app.promote" },
         Tool { name: "app_rollback", description: "Fall back to the previous app, or stop the running one when there is none.", schema: schema(vec![("reason", s("Why"))], &[]), action: "app.rollback" },
         Tool { name: "app_logs", description: "The room's event log since a sequence number (needs logs). The log is hash-chained; it is the record of what really happened.", schema: schema(vec![("since", Json::obj(vec![("type", Json::s("integer")), ("minimum", Json::i(0))])), ("limit", Json::obj(vec![("type", Json::s("integer")), ("minimum", Json::i(1)), ("maximum", Json::i(5000))]))], &[]), action: "log.read" },
+        Tool { name: "pipeline_stage", description: "Record a pipeline stage on a hardware-zoo sim profile (--sim-profile). Ops drive profiled pins; gated pins and gated stages wait for the owner's approval.", schema: schema(vec![("stage", s("Stage name from the profile pipeline")), ("note", s("Optional note for the record")), ("ops", s("Optional pin ops: [{pin, duty} or {pin, level}]"))], &["stage"]), action: "pipeline.stage" },
         Tool { name: "fs_list", description: "List the agent's workspace files under a prefix.", schema: schema(vec![("prefix", s("Path prefix"))], &[]), action: "fs.list" },
         Tool { name: "fs_read", description: "Read a workspace text file.", schema: schema(vec![("path", s("Relative path"))], &["path"]), action: "fs.read" },
         Tool { name: "fs_write", description: "Write a workspace text file (at most 256 KB).", schema: schema(vec![("path", s("Relative path")), ("content", s("Text"))], &["path", "content"]), action: "fs.write" },
@@ -318,7 +319,7 @@ mod tests {
         );
         let l = rpc(&m, r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#).unwrap();
         let tools = l.get("result").unwrap().list("tools").unwrap();
-        assert_eq!(tools.len(), 17);
+        assert_eq!(tools.len(), 18);
         assert_eq!(tools[0].str("name"), Some("board_profile"));
         assert_eq!(tools[7].str("name"), Some("app_stage"));
         assert!(tools[7]
@@ -347,7 +348,7 @@ mod tests {
                 .iter()
                 .collect::<std::collections::BTreeSet<_>>()
                 .len(),
-            17,
+            18,
             "unique names"
         );
         let p = rpc(&m, r#"{"jsonrpc":"2.0","id":3,"method":"ping"}"#).unwrap();
@@ -488,6 +489,6 @@ mod tests {
             (Some(9), Some(PARSE_ERROR))
         );
         assert_eq!(tools()[8].action, "app.trial");
-        assert_eq!(tool_list().list("tools").unwrap().len(), 17);
+        assert_eq!(tool_list().list("tools").unwrap().len(), 18);
     }
 }

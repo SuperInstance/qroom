@@ -1,0 +1,64 @@
+{
+  "schema": "qroom-sim-profile/v0",
+  "id": "rover-2wd",
+  "label": "2WD differential-drive rover (simulated)",
+  "sim": "SIMULATION - sim board, not real pins; duty is a drawing, not wheel speed",
+  "board": {
+    "model": "rover-2wd",
+    "arch": "aarch64",
+    "source": "sim",
+    "mpu": { "vendor": "simulated", "name": "rover-controller", "cores": 1, "mhz": 0 },
+    "gpu": null,
+    "npu": null,
+    "mcu": {
+      "name": "sim-rover-mcu",
+      "core": "none",
+      "mhz": 0,
+      "flash_kb": 256,
+      "ram_kb": 64,
+      "rtos": "sim",
+      "pins": [
+        { "id": "L_PWM", "funcs": ["digital_in", "digital_out", "pwm"], "note": "left motor driver" },
+        { "id": "R_PWM", "funcs": ["digital_in", "digital_out", "pwm"], "note": "right motor driver" },
+        { "id": "STEER", "funcs": ["digital_in", "digital_out", "pwm"], "note": "steering mixer" },
+        { "id": "BUMP_L", "funcs": ["digital_in"], "note": "left bumper (high = contact)" },
+        { "id": "BUMP_R", "funcs": ["digital_in"], "note": "right bumper (high = contact)" },
+        { "id": "LED", "funcs": ["digital_out"], "note": "run light" }
+      ],
+      "buses": []
+    },
+    "os": "simulated",
+    "ram_mb": 256,
+    "storage_mb": 1024,
+    "caps": ["gpio_read", "gpio_write", "led", "pwm", "rtos_sketch", "toolchain_c", "toolchain_cpp"],
+    "toolchains": ["c", "cpp"],
+    "model_tiers": ["remote-api"],
+    "unverified": ["simulated board: motor ranges are declared, not measured"],
+    "probed_at": null
+  },
+  "actuators": [
+    { "pin": "L_PWM", "kind": "pwm", "label": "left motor", "min": 0, "max": 220, "span_deg": null },
+    { "pin": "R_PWM", "kind": "pwm", "label": "right motor", "min": 0, "max": 220, "span_deg": null },
+    { "pin": "STEER", "kind": "pwm", "label": "steering mixer", "min": 0, "max": 255, "span_deg": null }
+  ],
+  "sensors": [
+    { "kind": "digital", "bus": 0, "addr": 0, "label": "BUMP_L / BUMP_R bumper inputs", "quiet": false }
+  ],
+  "pipeline": ["home", "wp1", "wp2", "wp3", "wp4", "arrive"],
+  "danger": {
+    "gate_operate_on": ["L_PWM", "R_PWM", "STEER"],
+    "gated_stages": ["wp1", "wp2", "wp3", "wp4", "arrive"],
+    "ungated_stages": ["home"],
+    "keyed_stages": [],
+    "key_pin": null,
+    "latch_on_stage": null,
+    "latch_clear_stage": null
+  },
+  "failure_modes": [
+    "bounds: a motor duty above the declared max (220) is refused by name (out_of_range) - driving past the bounds needs its own approved path",
+    "stalled motor: a sketch holding a bumper input high drives both motors to duty 0 while the tick keeps moving - the stall shows in the observation tape as duty 0 under a nonzero command"
+  ],
+  "unverified": [
+    "wheel motion is not simulated: duty is the observable, odometry is not"
+  ]
+}

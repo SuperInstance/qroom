@@ -1,27 +1,38 @@
 qroom 0.1.0 — what is in this tree
 
-  Source at published commit b9b0c10 (README.md, docs/CHARTER.md,
-  docs/PROTOCOL.md, six crates, examples) plus the open P1 production-lane
-  changes (sim heartbeat clock on the kernel thread with `--sim-clock
-  live|frozen`, per-event chain hashes on the HTTP/WS wire, the log
-  adversarial battery, and the PROTOCOL/CHARTER tamper + hash-formula doc
-  alignment). See the SuperInstance/qroom PR queue (#1-#4 plus the P1
-  lanes) — nothing is claimed here that a test does not pin.
+  Source at main 82e7290 (published 0.1 kernel b9b0c10 plus the merged P0/P1
+  production lanes: localhost default bind, CI, docs truth, the sim
+  heartbeat clock with --sim-clock live|frozen, per-event chain hashes on
+  the HTTP/WS wire, and the log adversarial battery) plus the L1 hardware-
+  zoo lane: five committed sim profiles (profiles/*.json, digest-pinned) —
+  uno-q, arm-6dof, rover-2wd, forge-line, gantry-estop — served with
+  `serve --sim-profile NAME`, one piece per daemon and state directory;
+  `pipeline.stage` as a room action with per-profile danger gates (gated
+  pins and stages wait for the owner, ungated by law where safety demands,
+  latched stop and keyed reset on the gantry); and the observation tape —
+  `observations.jsonl`, a second hash chain of MCU-state frames beside the
+  room log, printed by `qroomd logs --observations` and streamed on the WS
+  with `"observation": true`. See docs/ZOO.md for the schema, the danger
+  gates, the tape and its limits, and the launch receipt contract for the
+  simulation page.
 
   The boards are aarch64. Every crate compiles for aarch64-unknown-linux-gnu
   and for x86_64. On the board:
     cargo build --release -p qroomd
   Nothing in 0.1 talks to a real MCU: the MCU plane is a simulator and the
-  daemon says so in its banner ("mcu_plane":"simulator"). The simulated
-  plane now ticks in real time on the kernel thread (docs/CHARTER.md),
-  so a promoted sketch heartbeats while the room is idle.
+  daemon says so in its banner ("mcu_plane":"simulator") and in every
+  profile's own SIMULATION label. The simulated plane ticks in real time on
+  the kernel thread, so a promoted sketch heartbeats while the room is idle.
 
   Measured on the Thor (Jetson AGX, aarch64, rust stable 1.101.0 and the
-  declared MSRV 1.75): 143 tests / 15 result blocks passing, 1.75.0 green
-  with --locked, 0 external crates, 0 unsafe (forbid(unsafe_code) in every
-  crate), clippy --all-targets -D warnings silent, cargo fmt clean. The
-  original 0.1 x86_64 archive measured 122 tests / 14 suites at commit
-  c32f438; that claim predates the published tree and is kept only as
-  history here.
+  declared MSRV 1.75): 161 tests / 15 result blocks passing on stable and
+  on 1.75.0 with --locked, 0 external crates, 0 unsafe
+  (forbid(unsafe_code) in every crate), clippy --all-targets -D warnings
+  silent, cargo fmt clean. The original 0.1 x86_64 archive measured 122
+  tests / 14 suites at commit c32f438; that claim predates the published
+  tree and is kept only as history here.
 
-  Not measured: real boards, a live model, mDNS across machines.
+  Not measured: real boards (the zoo pieces are 0.1 simulation data), a
+  live model, mDNS across machines. Profiles whose duty ranges, joint
+  spans and kinematics are declared, not measured — each profile's
+  `unverified` list is the authoritative statement of that.

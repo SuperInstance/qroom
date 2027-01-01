@@ -63,7 +63,12 @@ fn run(cli: Cli) -> Result<i32, String> {
             Ok(0)
         }
         Command::Serve(s) => serve(cli.global, s),
-        Command::Probe { sim } => {
+        Command::Probe { sim, sim_profile } => {
+            if let Some(name) = &sim_profile {
+                let profile = qroom_hal::SimProfile::builtin(name)?;
+                println!("{}", profile.to_json().pretty());
+                return Ok(0);
+            }
             let board = board_of(sim.as_deref(), None, None)?;
             println!("{}", board.to_json().pretty());
             Ok(0)
@@ -81,7 +86,11 @@ fn run(cli: Cli) -> Result<i32, String> {
                 )),
             }
         }
-        Command::Logs { since, limit } => logs(&cli.global.state, since, limit),
+        Command::Logs {
+            since,
+            limit,
+            observations,
+        } => logs(&cli.global.state, since, limit, observations),
         Command::Rpc { action, args } => {
             let r = Remote::from(&cli.global)?;
             let receipt = r.call(&action, args)?;
@@ -255,20 +264,32 @@ fn board_of(
 }
 
 fn serve(global: Global, s: Serve) -> Result<i32, String> {
-    let board = board_of(s.sim.as_deref(), s.ram, s.storage)?;
+    let zoo = match &s.sim_profile {
+        None => None,
+        Some(name) => Some(qroom_hal::SimProfile::builtin(name)?),
+    };
+    let board = match &zoo {
+        Some(p) => p.board.clone(),
+        None => board_of(s.sim.as_deref(), s.ram, s.storage)?,
+    };
     let mut cfg = KernelConfig::new(&global.state, board.clone());
     cfg.approval = s.approval;
     cfg.shell_enabled = s.shell;
     cfg.pairing_code = s.pairing_code.clone();
     cfg.sim_clock = s.sim_clock;
+    cfg.sim_profile = zoo.clone();
     if let Some((name, url, bearer)) = s.model {
         cfg.model = Some(std::sync::Arc::new(
             qroom_net::HttpModel::new(&name, &url, bearer.as_deref())
                 .map_err(|e| format!("--model: {e}"))?,
         ));
     }
-    let probed = s.sim.is_none();
-    let kernel = spawn(cfg, Box::new(SimBridge::new(&board)))
+    let probed = s.sim.is_none() && zoo.is_none();
+    let bridge: Box<dyn qroom_hal::Bridge> = match &zoo {
+        Some(p) => Box::new(p.bridge()),
+        None => Box::new(SimBridge::new(&board)),
+    };
+    let kernel = spawn(cfg, bridge)
         .map_err(|e| format!("cannot open the room in {}: {e}", global.state.display()))?;
     let listener =
         TcpListener::bind(s.listen).map_err(|e| format!("cannot listen on {}: {e}", s.listen))?;
@@ -312,6 +333,18 @@ fn serve(global: Global, s: Serve) -> Result<i32, String> {
         ("listen", Json::s(format!("http://{}", server.local_addr))),
         ("board", Json::s(board.model.clone())),
         ("board_source", Json::s(board.source.name())),
+        (
+            "profile",
+            zoo.as_ref().map_or(Json::Null, |z| Json::s(z.id.clone())),
+        ),
+        (
+            "sim",
+            Json::s(
+                zoo.as_ref()
+                    .map_or("SIMULATION: sim board, not real pins", |z| z.sim.as_str()),
+            ),
+        ),
+        ("observation", Json::s("observations.jsonl")),
         ("mcu_plane", Json::s("simulator")),
         ("sim_clock", Json::s(s.sim_clock.name())),
         ("approval", Json::s(s.approval.name())),
@@ -358,8 +391,12 @@ fn serve(global: Global, s: Serve) -> Result<i32, String> {
 }
 
 /// Print the log, verifying every line's hash against the chain. Exit 1 on a break.
-fn logs(state: &Path, since: u64, limit: Option<usize>) -> Result<i32, String> {
-    let path = state.join("events.log");
+fn logs(state: &Path, since: u64, limit: Option<usize>, observations: bool) -> Result<i32, String> {
+    let path = state.join(if observations {
+        "observations.jsonl"
+    } else {
+        "events.log"
+    });
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut prev = [0u8; 32];
     let mut seq = 0u64;
@@ -426,7 +463,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("qroomd-logs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        assert!(logs(&dir, 1, None).is_err(), "no log yet");
+        assert!(logs(&dir, 1, None, false).is_err(), "no log yet");
         let mut log = qroom_core::log::EventLog::open(&dir.join("events.log"), true).unwrap();
         for i in 0..3 {
             log.append(
@@ -438,10 +475,10 @@ mod tests {
             .unwrap();
         }
         drop(log);
-        assert_eq!(logs(&dir, 1, None), Ok(0));
-        assert_eq!(logs(&dir, 3, None), Ok(0));
-        assert_eq!(logs(&dir, 2, Some(1)), Ok(0));
-        assert_eq!(logs(&dir, 9, None), Ok(1), "nothing from 9");
+        assert_eq!(logs(&dir, 1, None, false), Ok(0));
+        assert_eq!(logs(&dir, 3, None, false), Ok(0));
+        assert_eq!(logs(&dir, 2, Some(1), false), Ok(0));
+        assert_eq!(logs(&dir, 9, None, false), Ok(1), "nothing from 9");
         let mut bytes = std::fs::read(dir.join("events.log")).unwrap();
         let len = bytes.len();
         // Change one hex digit of the last hash — and make sure it really is a
@@ -449,7 +486,7 @@ mod tests {
         bytes[len - 3] = if bytes[len - 3] == b'0' { b'1' } else { b'0' };
         std::fs::write(dir.join("events.log"), &bytes).unwrap();
         assert_eq!(
-            logs(&dir, 1, None),
+            logs(&dir, 1, None, false),
             Ok(1),
             "a changed hash is a broken chain"
         );

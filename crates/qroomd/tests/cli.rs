@@ -83,6 +83,45 @@ fn start(tag: &str, approval: &str, extra: &[&str]) -> Daemon {
     }
 }
 
+/// A zoo room: one hardware piece, one daemon, one state directory.
+fn start_zoo(tag: &str, profile: &str, approval: &str) -> Daemon {
+    let dir = tmp(tag);
+    let mut child = qroomd()
+        .args([
+            "serve",
+            "--sim-profile",
+            profile,
+            "--listen",
+            "127.0.0.1:0",
+            "--approval",
+            approval,
+            "--until-stdin-close",
+            "--state",
+        ])
+        .arg(&dir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    let banner =
+        Json::parse(line.trim()).unwrap_or_else(|e| panic!("banner is not JSON ({e}): {line}"));
+    let listen = banner.str("listen").unwrap().to_string();
+    let port: u16 = listen.rsplit(':').next().unwrap().parse().unwrap();
+    let code = banner.str("pairing_code").unwrap().to_string();
+    Daemon {
+        child,
+        port,
+        dir,
+        code,
+        banner,
+    }
+}
+
 impl Daemon {
     fn http(&self, method: &str, path: &str, body: &str, token: Option<&str>) -> (u16, Json) {
         let bearer = token.map(|t| format!("Bearer {t}"));
@@ -186,6 +225,74 @@ fn version_help_probe_and_misuse() {
     assert!(!ok && err.contains("QROOM_ROOM"));
     let (ok, _, err) = run(&["pair", "--state", "/nonexistent-qroom-dir"]);
     assert!(!ok && err.contains("no pairing code"));
+}
+
+#[test]
+fn the_zoo_boots_stages_and_the_tape_reads() {
+    let mut d = start_zoo("zoo-gantry", "gantry-estop", "required");
+    assert_eq!(d.banner.str("profile"), Some("gantry-estop"));
+    assert!(d.banner.str("sim").unwrap().starts_with("SIMULATION"));
+    assert_eq!(d.banner.str("mcu_plane"), Some("simulator"));
+    assert_eq!(d.banner.str("observation"), Some("observations.jsonl"));
+    let (s, h) = d.http("GET", "/health", "", None);
+    assert_eq!((s, h.str("profile")), (200, Some("gantry-estop")));
+    let owner = d.pair("owner", None);
+    let client = d.pair("client", Some(r#"["read","operate","logs"]"#));
+    // estop is never gated: a client stops the winch with no approval.
+    let (s, j) = d.http(
+        "POST",
+        "/rpc",
+        r#"{"action":"pipeline.stage","args":{"stage":"estop","ops":[{"pin":"W_PWM","duty":0},{"pin":"W_DIR","level":"low"}]}}"#,
+        Some(&client),
+    );
+    assert_eq!((s, j.bool("ok")), (200, Some(true)), "{j}");
+    // While latched, a gated stage refuses before any approval.
+    let (s, j) = d.http(
+        "POST",
+        "/rpc",
+        r#"{"action":"pipeline.stage","args":{"stage":"raise","ops":[]}}"#,
+        Some(&client),
+    );
+    assert_eq!((s, j.str("code")), (400, Some("latched")), "{j}");
+    // And the room's snapshot carries the profile and the latch.
+    let (s, j) = d.http("GET", "/room", "", Some(&owner));
+    let prof = j.get("profile").cloned().unwrap_or_else(|| panic!("{j}"));
+    assert_eq!(
+        (s, prof.str("id"), prof.bool("latched")),
+        (200, Some("gantry-estop"), Some(true))
+    );
+    // The tape: frames printed by the CLI, chain verified.
+    let (ok, out, _) = run(&["--state", d.dir.to_str().unwrap(), "logs", "--observations"]);
+    assert!(ok, "{out}");
+    assert!(
+        out.lines().any(|l| l.contains("\"kind\":\"obs.frame\"")),
+        "{out}"
+    );
+    assert!(out.contains("\"trigger\":\"stage\"") && out.contains("\"stage\":\"estop\""));
+    // Stop the daemon, tamper one frame byte, and the CLI says so with exit 1.
+    drop(d.child.stdin.take());
+    let _ = d.child.wait();
+    let path = d.dir.join("observations.jsonl");
+    let mut bytes = std::fs::read(&path).unwrap();
+    let mid = bytes.len() / 2;
+    bytes[mid] = if bytes[mid] == b'0' { b'1' } else { b'0' };
+    std::fs::write(&path, &bytes).unwrap();
+    let (ok, _, err) = run(&["--state", d.dir.to_str().unwrap(), "logs", "--observations"]);
+    assert!(!ok && err.contains("chain breaks"), "{err}");
+}
+
+#[test]
+fn probe_prints_a_zoo_profile_as_data() {
+    let (ok, out, _) = run(&["probe", "--sim-profile", "arm-6dof"]);
+    assert!(ok, "{out}");
+    let p = parse(&out);
+    assert_eq!(
+        (p.str("schema"), p.str("id")),
+        (Some("qroom-sim-profile/v0"), Some("arm-6dof"))
+    );
+    assert!(out.contains("\"pipeline\"") && out.contains("approach") && out.contains("SIMULATION"));
+    let (ok, _, err) = run(&["probe", "--sim-profile", "quadruped"]);
+    assert!(!ok && err.contains("quadruped"), "{err}");
 }
 
 #[test]
@@ -370,7 +477,7 @@ fn the_daemon_the_cli_and_the_page() {
     );
     assert_eq!(
         lines[1].get("result").unwrap().list("tools").unwrap().len(),
-        17
+        18
     );
     assert_eq!(lines[2].get("error").unwrap().int("code"), Some(-32700));
     let t3 = &lines[3].get("result").unwrap();

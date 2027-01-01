@@ -12,9 +12,11 @@
 
 pub mod bridge;
 pub mod probe;
+pub mod profile;
 pub mod sim;
 pub mod sketch;
 
 pub use bridge::{Bridge, HalError, Level, McuInfo, McuState, PinMode, PinState, Slot, Stimulus};
+pub use profile::{builtin_names, SimProfile, PROFILE_SCHEMA};
 pub use sim::{sim_board, SimBridge};
 pub use sketch::{compile, Image};
