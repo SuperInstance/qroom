@@ -172,11 +172,15 @@ MCU in `qroom_hal::sim`:
 - **Faults**: a rule that reconfigures a pin in use halts the MCU; only a reset
   recovers. Outputs hold their last state. This is the "compiles fine, crashes
   on the board" stand-in.
-- **Time is manual.** The simulator's clock moves only when the kernel
-  advances it (during trials). So on a simulated board the *wall* watchdog
-  fires about `watchdog_ms` after every promotion, because the sketch cannot
-  tick on its own. That is an artifact of the simulator, not a kernel rule; the
-  unit tests use a manual clock to show the logic both ways.
+- **The simulated clock is live.** On a running daemon the kernel thread
+  advances the simulated plane by real elapsed time (`SimClock::Live`), so a
+  promoted sketch ticks on its own, `mcu.tick` moves without a trial, and the
+  *wall* watchdog judges the heartbeat exactly as it judges hardware. The 0.1
+  artifact — simulated time moving only during trials, which starved the
+  watchdog into rolling back healthy apps about `watchdog_ms` after every
+  promotion — stays honest behind `serve --sim-clock frozen`; the
+  spawned-clock tests pin both legs (live survives, frozen rolls back with
+  `heartbeat silent`).
 
 Without `--sim`, the board is probed for its profile and the MCU is *still*
 simulated — the daemon says so, in its banner (`"mcu_plane":"simulator"`) and
