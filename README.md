@@ -150,7 +150,7 @@ $ qroomd --room http://192.168.1.50:8787 --token "$T" mcp    # MCP on stdio
 
 | Crate | What it is | Tests |
 | --- | --- | --- |
-| `qroom-core` | the strict JSON reader, SHA-256/SHA-1/base64, the hash-chained log, board profiles, manifests, perms, vitality | 42 |
+| `qroom-core` | the strict JSON reader, SHA-256/SHA-1/base64, the hash-chained log, board profiles, manifests, perms, vitality | 43 |
 | `qroom-hal` | the `Bridge` to the real-time plane, the sketch compiler, the simulator | 16 |
 | `qroom-forge` | **the kernel**: actions, sessions and pairing, approvals, the app supervisor and watchdog, the forge loop, experience | 14 + 19 |
 | `qroom-net` | HTTP/1.1, WebSocket (RFC 6455), mDNS, the OpenAI-shaped model client — all from scratch on std | 13 + 7 |

@@ -164,7 +164,10 @@ fn perm_bit(p: Perm) -> u16 {
 /// session may hold fewer, never more.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
-    /// The first session to pair with the device (or whoever it delegates to).
+    /// A principal that paired with the device's pairing code and claimed
+    /// owner. Whoever holds the code can pair owner, including a second owner
+    /// (pinned by the integration tests); single-owner enforcement and
+    /// delegation are hardware-phase design, not yet code.
     Owner,
     /// A browser page: reads and operates, never installs.
     Client,
