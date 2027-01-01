@@ -21,18 +21,6 @@ not measured.
 
 ![The LAN page, paired as owner, with an agent's call waiting for approval](docs/page.png)
 
-## Why "QRoom", and not "QOS"
-
-- The boards are **UNO Q** and **VENTUNO Q**. `QRoom` names the hardware in its
-  first syllable and the abstraction in its second — a *room* with a resident
-  kernel — and reads naturally as "a Q room".
-- `QOS` was the other candidate and was set aside: it collides with the term
-  of art for network *quality of service* — a word this kernel's own domain
-  uses for vitality and deadlines — and it overclaims the one thing the design
-  forbids, replacing the operating system. A daemon named QOS on a Linux board
-  invites exactly the wrong question.
-- GitHub has ~50 tiny repositories named `qroom` (most QR-code themed). The
-  repository description therefore starts with the boards' names.
 
 ## The contract
 
@@ -124,10 +112,14 @@ What the tests pin down, each by a test that fails if it breaks:
 
 ```console
 $ cargo run --release -p qroomd -- serve --sim uno-q --approval off --no-mdns
-{"room":"1317050fd836","listen":"http://0.0.0.0:8787","board":"uno-q","board_source":"sim",
+{"room":"1317050fd836","listen":"http://127.0.0.1:8787","board":"uno-q","board_source":"sim",
  "mcu_plane":"simulator","approval":"off","shell":false,"pairing_code":"284573","mdns":"off",
- "state":"state","page":"http://0.0.0.0:8787/"}
+ "state":"state","page":"http://127.0.0.1:8787/"}
 ```
+
+The daemon binds to `127.0.0.1` by default: a room on a board is for its
+LAN, but only when you say so — pass `--listen 0.0.0.0:8787` (or a LAN
+address) to serve the page to other machines.
 
 Open the page, pair with the code (shown once, where the daemon starts), press
 **stage**, **trial**, **promote**. Or from the shell:
@@ -158,7 +150,7 @@ $ qroomd --room http://192.168.1.50:8787 --token "$T" mcp    # MCP on stdio
 
 | Crate | What it is | Tests |
 | --- | --- | --- |
-| `qroom-core` | the strict JSON reader, SHA-256/SHA-1/base64, the hash-chained log, board profiles, manifests, perms, vitality | 42 |
+| `qroom-core` | the strict JSON reader, SHA-256/SHA-1/base64, the hash-chained log, board profiles, manifests, perms, vitality | 43 |
 | `qroom-hal` | the `Bridge` to the real-time plane, the sketch compiler, the simulator | 16 |
 | `qroom-forge` | **the kernel**: actions, sessions and pairing, approvals, the app supervisor and watchdog, the forge loop, experience | 14 + 19 |
 | `qroom-net` | HTTP/1.1, WebSocket (RFC 6455), mDNS, the OpenAI-shaped model client — all from scratch on std | 13 + 7 |

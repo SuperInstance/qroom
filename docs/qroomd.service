@@ -1,6 +1,10 @@
 # qroomd under systemd, as strictly as it can run today.
 #
 # The state directory is StateDirectory=qroom -> /var/lib/qroom.
+#
+# The daemon binds --listen on serve. Keep it on loopback unless the room is
+# deliberately a LAN room: the trust root is a six-digit pairing code, so the
+# bind address is part of the security model, not a detail.
 # `--sim` below is what runs today; when the arduino-router bridge lands,
 # replace it with the real bridge flag. Nothing here is a sandbox for
 # --shell: enabling shell.exec means you want DynamicUser, ProtectSystem

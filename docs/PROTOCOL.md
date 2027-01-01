@@ -20,7 +20,9 @@ this repository.
 
 ## 1. Transport
 
-Plain HTTP/1.1 on one TCP listener (`--listen`, default `0.0.0.0:8787`),
+Plain HTTP/1.1 on one TCP listener (`--listen`, default `127.0.0.1:8787`;
+the room serves the LAN only when started with an explicit bind, e.g.
+`--listen 0.0.0.0:8787`),
 written from scratch on `std::net`:
 
 | | |
@@ -178,7 +180,7 @@ monitor may read without pairing.
 | `app.trial` ⚠ | promote | yes | `null` → the trial report (§7.4) |
 | `app.promote` ⚠ | promote | yes | `null` → `{active, previous, watchdog_ms}` |
 | `app.rollback` ⚠ | rollback | yes | `{reason?}` (default `"operator"`) → `{active, previous, reason}` |
-| `log.read` | logs | | `{since?, limit?}` → `{events, from, to, total}`; events with `seq > since`, `limit` default 200, at most 5000 |
+| `log.read` | logs | | `{since?, limit?}` → `{events, from, to, total}`; events with `seq > since`, `limit` default 200, at most 5000. Each event is the record body plus its chain `hash` (§8.1) |
 | `log.head` | read | | `null` → `{events, head, verified}` |
 | `fs.list` | workspace | | `{prefix?}` → `{files: […]}` (at most 512) |
 | `fs.read` | workspace | | `{path}` → `{path, content}` |
@@ -358,15 +360,62 @@ with `body = {"seq":n,"ms":<monotonic>,"t":"<ISO-8601>","kind":"…","actor":"�
 and
 
 ```
-hash_n = sha256(hash_{n-1} ‖ "qroom-event-v1" ‖ body_n)      hash_0 = 32 zero bytes
+hash_n = sha256(hash_{n-1} ‖ 0x00 ‖ "qroom-event-v1" ‖ 0x00 ‖ body_n ‖ 0x00)   hash_0 = 32 zero bytes
 ```
 
+(`sha256_parts` writes a single `0x00` after every part, so no two different
+part lists can hash alike — see `crates/qroom-core/src/codec.rs`. An
+independent verifier must include those separators; a 2026-12-31 audit
+recomputed a live chain byte-for-byte with this formula.)
+
 So a changed, removed or reordered line breaks every later line. Each event is
-`fsync`ed before its call returns. On open the log is verified line by line;
-a torn or tampered tail is cut off at the last good line and **reported**:
-`log.repaired {kept, dropped, reason}`. The kernel never reasons past a break.
-`QROOM_STATE=<state> qroomd logs --since N` prints events while verifying the
-chain (exit 1 on a break).
+`fsync`ed before its call returns. On open the log is verified line by line
+and **replay stops at the first break — nothing after it is kept or trusted**;
+the repair is **reported**: `log.repaired {kept, dropped, reason}`. A torn tail
+(power cut mid-write) reports `partial trailing line`; a changed line reports
+`hash mismatch: the line or an earlier one was changed`. If the surviving
+prefix lost its `room.open`, the next open mints a new room id — an edited
+past cannot inherit a room (this matches CHARTER; the code, CHARTER and the
+tests say the same thing). Bodies are canonical: a hand-written line whose
+body is valid JSON and hashes correctly but is not the event's own
+serialization (spacing, number form, a `seq` that disagrees with its position)
+is refused at that line like any other break, so the fold and the verifier can
+never disagree about a line. One kernel thread owns the log; concurrent
+appenders are out of scope by design. `QROOM_STATE=<state> qroomd logs
+--since N` prints events while verifying the chain (exit 1 on a break).
+
+### 8.1 Event hashes on the wire
+
+Every event object the daemon ships — in `log.read` results, in the
+WebSocket event frames, and therefore in the MCP `app_logs` passthrough —
+carries the fields of the body **plus `hash`**: the hex chain hash of its
+line, exactly the number the `qroomd logs` verifier recomputes.
+
+A live record from the Thor P1 run (2026-12-31), room `7bd331ce6a29`. The
+line in `state/events.log`:
+
+```
+{"seq":12,"ms":2207,"t":"2027-01-01T05:05:58.967Z","kind":"deploy.promote.commit","actor":"owner#1","data":{"slot":"a"}} 4c29cce6a6d964c8e13b57563dae1dca0b3132f6b82793a3ca76a7e500622032
+```
+
+The same record on the wire — `log.read` result event, `GET /logs`, or a
+WebSocket event frame (field order: the body fields, then `hash`):
+
+```json
+{"seq":12,"ms":2207,"t":"2027-01-01T05:05:58.967Z","kind":"deploy.promote.commit","actor":"owner#1","data":{"slot":"a"},"hash":"4c29cce6a6d964c8e13b57563dae1dca0b3132f6b82793a3ca76a7e500622032"}
+```
+
+`hash` is the hex chain hash of the line — `sha256(prev ‖ 0x00 ‖
+"qroom-event-v1" ‖ 0x00 ‖ body ‖ 0x00)` over seq 11's hash, §8. The example
+above was recomputed byte-for-byte by an independent Python walker; the
+same chain made `qroomd logs` exit 0 on that file.
+
+The addition is purely additive: old clients ignore `hash`; the body fields
+and the file format did not change. A page or spreadsheet can now verify
+liveness by walking `hash`es (each event's `hash` = `sha256(prev ‖ 0x00 ‖
+"qroom-event-v1" ‖ 0x00 ‖ body ‖ 0x00)` — §8) instead of polling
+`log.head`, and the JS chain walker can be KAT'd against `qroomd logs`
+using the same values. Receipts (call responses) keep `seq` only.
 
 | Kind | Data | When |
 | --- | --- | --- |
@@ -428,7 +477,9 @@ fragmented messages are reassembled.
 The session, in order:
 
 1. The server sends the **snapshot** (one text frame, as `GET /room`).
-2. Then every event as it is appended — the same object as `log.read` returns.
+2. Then every event as it is appended — the same object as `log.read` returns:
+   the record body plus its chain `hash` and `seq` (§8.1), so a page can verify
+   liveness from the stream alone, without polling the log file.
 3. A client text frame `{"id": 7, "action": "hal.read", "args": {"pin": "D2"}}`
    gets the receipt with `id` copied in.
 4. The server pings every 20 s (`hb`) and answers pings with pongs.
@@ -553,7 +604,9 @@ qroomd <command> [options]      global: --state DIR  --room http://host:port  --
 | `whoami` | the session a token opens | a daemon |
 | `version` · `help` | | |
 
-`serve` flags: `--listen ADDR` (default `0.0.0.0:8787`), `--approval
+`serve` flags: `--listen ADDR` (default `127.0.0.1:8787`; pass `--listen
+0.0.0.0:8787` or a LAN address to opt in to serving the room from other
+machines), `--approval
 required|off` (default `required`), `--shell`, `--sim uno-q|ventuno-q
 [--ram MB --storage MB]`, `--sim-clock live|frozen` (default `live`: the
 kernel thread advances the simulated MCU plane by real elapsed time, so a

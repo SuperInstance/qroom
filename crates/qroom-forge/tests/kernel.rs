@@ -1759,3 +1759,179 @@ fn the_live_sim_clock_grows_the_heartbeat_while_the_room_is_idle() {
         "the idle sim clock must move mcu.tick: before {before}, after {after}"
     );
 }
+
+// ---------------------------------------------------------------------------
+// P1: the log adversarial battery at kernel level + per-event hashes on the
+// wire. The core battery (qroom-core/tests/log_battery.rs) attacks bytes
+// directly; these pin what the room must do with the same attacks: keep the
+// room when `room.open` survives, refuse to trust anything past the break,
+// continue cleanly — and never let a client guess whether it is current.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_mid_log_tamper_keeps_the_room_and_drops_only_what_follows() {
+    let mut r = rig("mid-tamper", ApprovalPolicy::Off);
+    let o = r.owner;
+    assert!(ship(&mut r.k, o, "1.0.0", 5_000).ok);
+    let install_seq =
+        r.k.log
+            .events()
+            .find(|e| e.kind == "app.install")
+            .unwrap()
+            .seq;
+    let (dir, room) = (r.dir.clone(), r.k.room_id.clone());
+    drop(r.k);
+    let path = dir.join("events.log");
+    let mut lines: Vec<String> = std::fs::read_to_string(&path)
+        .unwrap()
+        .lines()
+        .map(str::to_string)
+        .collect();
+    // Edit history mid-chain: the install becomes a self-grant-shaped kind.
+    lines[install_seq as usize - 1] =
+        lines[install_seq as usize - 1].replace("app.install", "app.SELFGRANT");
+    let mut text = lines.join("\n");
+    text.push('\n');
+    std::fs::write(&path, text).unwrap();
+    let mut k = open(&dir, ApprovalPolicy::Off);
+    let rec = k.log.recovered.clone().unwrap();
+    assert_eq!(rec.kept, install_seq as usize - 1);
+    assert!(rec.reason.contains("hash mismatch"), "{:?}", rec.reason);
+    assert_eq!(
+        k.room_id, room,
+        "room.open sits in the kept prefix, so this stays the same room"
+    );
+    assert!(
+        k.apps.is_empty() && k.active.is_none(),
+        "an install that is not trusted never happened"
+    );
+    let repaired = kind(&k, "log.repaired");
+    assert_eq!(repaired.len(), 1, "the cut is reported once");
+    assert_eq!(repaired[0].uint("kept"), Some(rec.kept as u32));
+    assert_eq!(
+        k.call("log.head", Json::Null, Some(o))
+            .result
+            .bool("verified"),
+        Some(true),
+        "the repaired chain verifies"
+    );
+    // The room lives on: a clean arc chains off the cut.
+    assert!(ship(&mut k, o, "2.0.0", 5_000).ok);
+    let n = k.log.len();
+    assert_eq!(k.log.get(n as u64).unwrap().kind, "deploy.promote.commit");
+    assert!(k.log.verify());
+    drop(k);
+    let again = open(&dir, ApprovalPolicy::Off);
+    assert_eq!(again.room_id, room, "restart after repair keeps the room");
+    assert!(again.log.verify());
+    assert_eq!(
+        again.active.as_ref().map(|a| a.app.as_str()),
+        Some("blink"),
+        "the app promoted after the repair survives the next restart"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_stale_suffix_replay_is_cut_when_the_kernel_opens() {
+    let mut r = rig("stale-replay", ApprovalPolicy::Off);
+    let o = r.owner;
+    assert!(ship(&mut r.k, o, "1.0.0", 5_000).ok);
+    let (dir, room) = (r.dir.clone(), r.k.room_id.clone());
+    let last_seq = r.k.log.len();
+    let path = dir.join("events.log");
+    let stale = std::fs::read_to_string(&path)
+        .unwrap()
+        .lines()
+        .nth(4)
+        .unwrap()
+        .to_string(); // seq 5: the app.install line
+    drop(r.k);
+    // Attack: re-emerge an old valid record after the head, unchanged — the
+    // bytes are authentic, the position is not. It must not re-open a second
+    // install, and it must not poison the head.
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, format!("{text}{stale}\n")).unwrap();
+    let mut k = open(&dir, ApprovalPolicy::Off);
+    let rec = k.log.recovered.clone().unwrap();
+    assert_eq!(rec.kept, last_seq, "the appended stale line is not trusted");
+    assert!(rec.reason.contains("hash mismatch"), "{:?}", rec.reason);
+    assert_eq!(
+        k.room_id, room,
+        "the prefix is intact, so the room is the room"
+    );
+    assert_eq!(
+        k.active.as_ref().map(|a| a.app.as_str()),
+        Some("blink"),
+        "state folds from the trusted prefix only"
+    );
+    let repaired = kind(&k, "log.repaired");
+    assert_eq!(repaired[0].uint("kept"), Some(last_seq as u32));
+    // A replayed install must not double-count: exactly one app.install lives
+    // in the log the kernel trusts.
+    assert_eq!(kind(&k, "app.install").len(), 1);
+    assert!(ship_reset(&mut k, o, "3.0.0").ok, "the room continues");
+    assert!(k.log.verify());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// install + trial only (no promote): the fresh arc after a repair, keeping
+/// the stale-replay test focused on the cut itself.
+fn ship_reset(k: &mut Kernel, sid: u64, version: &str) -> Receipt {
+    let r = install(k, sid, &manifest(version, 5_000), &button_led());
+    assert!(r.ok, "{r:?}");
+    let r = trial(k, sid);
+    assert!(r.ok && r.result.bool("pass") == Some(true), "{r:?}");
+    r
+}
+
+#[test]
+fn wire_events_carry_their_chain_hash_and_seq() {
+    let mut r = rig("wire-hash", ApprovalPolicy::Off);
+    let o = r.owner;
+    let (sub, rx, _snap) = r.k.subscribe();
+    let before = r.k.log.head();
+    r.k.emit("note", Json::obj(vec![("n", Json::i(1))]))
+        .unwrap();
+    let ev = rx.try_recv().expect("the subscriber event arrived");
+    // The number on the wire equals the number in the file, recomputed here
+    // independently of EventLog: hash_line(prev, body).
+    let text = std::fs::read_to_string(r.dir.join("events.log")).unwrap();
+    let line = text.lines().last().unwrap();
+    let (body, hex) = line.rsplit_once(' ').unwrap();
+    assert_eq!(ev.str("hash"), Some(hex), "the wire hash is the file hash");
+    assert_eq!(
+        ev.uint("seq"),
+        Some(r.k.log.len() as u32),
+        "seq rides along"
+    );
+    let recomputed =
+        qroom_core::codec::hex_encode(&qroom_core::log::hash_line(&before, body.as_bytes()));
+    assert_eq!(hex, recomputed, "and the chain step is right");
+    // log.read ships the same shape for every historical line.
+    let rec =
+        r.k.call("log.read", Json::obj(vec![("since", Json::i(0))]), Some(o));
+    let events = rec.result.list("events").unwrap();
+    let all: Vec<&str> = text
+        .lines()
+        .map(|l| l.rsplit_once(' ').unwrap().1)
+        .collect();
+    assert_eq!(events.len(), all.len());
+    for (i, e) in events.iter().enumerate() {
+        assert_eq!(
+            e.str("hash"),
+            Some(all[i]),
+            "event {} carries its line hash",
+            i + 1
+        );
+        assert_eq!(e.uint("seq"), Some((i + 1) as u32));
+    }
+    // A body is unchanged: wire fields = body fields + hash (old clients
+    // ignore the new key; nothing moved or vanished).
+    assert_eq!(
+        (ev.str("kind"), ev.str("actor")),
+        (Some("note"), Some("system"))
+    );
+    r.k.unsubscribe(sub);
+    let _ = std::fs::remove_dir_all(&r.dir);
+}
