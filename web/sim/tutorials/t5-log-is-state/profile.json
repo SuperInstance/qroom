@@ -1,0 +1,74 @@
+{
+  "schema": "qroom-sim-profile/v0",
+  "id": "arm-6dof",
+  "label": "6-DOF pick-place arm (simulated)",
+  "sim": "SIMULATION - sim board, not real pins; joint angles are a drawing of PWM duty, not an encoder",
+  "board": {
+    "model": "arm-6dof",
+    "arch": "aarch64",
+    "source": "sim",
+    "mpu": { "vendor": "simulated", "name": "arm-controller", "cores": 1, "mhz": 0 },
+    "gpu": null,
+    "npu": null,
+    "mcu": {
+      "name": "sim-arm-mcu",
+      "core": "none",
+      "mhz": 0,
+      "flash_kb": 256,
+      "ram_kb": 64,
+      "rtos": "sim",
+      "pins": [
+        { "id": "J0", "funcs": ["digital_in", "digital_out", "pwm"], "note": "base yaw joint" },
+        { "id": "J1", "funcs": ["digital_in", "digital_out", "pwm"], "note": "shoulder joint" },
+        { "id": "J2", "funcs": ["digital_in", "digital_out", "pwm"], "note": "elbow joint" },
+        { "id": "J3", "funcs": ["digital_in", "digital_out", "pwm"], "note": "wrist roll joint" },
+        { "id": "J4", "funcs": ["digital_in", "digital_out", "pwm"], "note": "wrist pitch joint" },
+        { "id": "J5", "funcs": ["digital_in", "digital_out", "pwm"], "note": "flange joint" },
+        { "id": "GRIP", "funcs": ["digital_in", "digital_out"], "note": "gripper close (high = closed)" },
+        { "id": "PART", "funcs": ["digital_in"], "note": "part-present sensor (high = part at the pick spot)" },
+        { "id": "ESTOP", "funcs": ["digital_in"], "note": "operator stop input (high = pressed)" },
+        { "id": "LED", "funcs": ["digital_out"], "note": "run light" }
+      ],
+      "buses": []
+    },
+    "os": "simulated",
+    "ram_mb": 256,
+    "storage_mb": 1024,
+    "caps": ["gpio_read", "gpio_write", "led", "pwm", "rtos_sketch", "toolchain_c", "toolchain_cpp"],
+    "toolchains": ["c", "cpp"],
+    "model_tiers": ["remote-api"],
+    "unverified": ["simulated board: kinematics, joint spans and duty-to-angle mapping are declared, not measured"],
+    "probed_at": null
+  },
+  "actuators": [
+    { "pin": "J0", "kind": "pwm", "label": "base yaw", "min": 0, "max": 250, "span_deg": 180 },
+    { "pin": "J1", "kind": "pwm", "label": "shoulder", "min": 20, "max": 235, "span_deg": 150 },
+    { "pin": "J2", "kind": "pwm", "label": "elbow", "min": 20, "max": 235, "span_deg": 150 },
+    { "pin": "J3", "kind": "pwm", "label": "wrist roll", "min": 0, "max": 255, "span_deg": 360 },
+    { "pin": "J4", "kind": "pwm", "label": "wrist pitch", "min": 40, "max": 215, "span_deg": 120 },
+    { "pin": "J5", "kind": "pwm", "label": "flange", "min": 40, "max": 215, "span_deg": 120 },
+    { "pin": "GRIP", "kind": "digital", "label": "gripper close", "min": 0, "max": 1, "span_deg": null }
+  ],
+  "sensors": [
+    { "kind": "digital", "bus": 0, "addr": 0, "label": "PART: part-present input", "quiet": false },
+    { "kind": "digital", "bus": 0, "addr": 0, "label": "ESTOP: operator stop input", "quiet": false }
+  ],
+  "pipeline": ["home", "approach", "grip", "lift", "move", "place", "release"],
+  "danger": {
+    "gate_operate_on": ["J0", "J1", "J2", "J3", "J4", "J5", "GRIP"],
+    "gated_stages": ["home", "approach", "lift", "move", "place", "release"],
+    "ungated_stages": ["grip"],
+    "keyed_stages": [],
+    "key_pin": null,
+    "latch_on_stage": null,
+    "latch_clear_stage": null
+  },
+  "failure_modes": [
+    "joint limit: an operate or a stage op outside an actuator's declared duty range is refused by name (out_of_range) - the joint never moves past its stop",
+    "estop input held high forces the grip and the run light off through the sketch"
+  ],
+  "unverified": [
+    "joint angles are a drawing of PWM duty, not encoder positions",
+    "pick-place geometry is declared, not simulated: the sim has no kinematics"
+  ]
+}

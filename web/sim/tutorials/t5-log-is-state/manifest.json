@@ -1,0 +1,72 @@
+{
+  "schema": "qroom-l4-tutorial/v1",
+  "id": "t5-log-is-state",
+  "lesson": "T5",
+  "label": "T5 - the log is the state: a sandbox copy, one flipped byte, and the chain walk stops",
+  "tier": "replay",
+  "profile": "arm-6dof",
+  "sim": "arm-6dof",
+  "room": "03527ed3826f",
+  "recorded": "2027-01-01T07:23:58.258Z",
+  "kernel": {
+    "version": "0.1.0",
+    "sha": "bfd56f32522e23202b678e23f802ab134a138bd6"
+  },
+  "contract": {
+    "kernel_version": "0.1.0",
+    "date": "2027-01-01T07:23:58.258Z",
+    "log_sha256": "5632e4f45a7519997e899d991fb069b952c01fd4316c71617fdc4cd61f46bf42",
+    "observation_sha256": "b008c32a3f57dc4c47b0f2e1f22d01da56df1d2c3a97efe014378346849298b8",
+    "profile_id": "arm-6dof",
+    "simulation": "SIMULATION"
+  },
+  "banner": {
+    "room": "03527ed3826f",
+    "listen": "http://127.0.0.1:8875",
+    "board": "arm-6dof",
+    "board_source": "sim",
+    "profile": "arm-6dof",
+    "sim": "SIMULATION - sim board, not real pins; joint angles are a drawing of PWM duty, not an encoder",
+    "observation": "observations.jsonl",
+    "mcu_plane": "simulator",
+    "sim_clock": "live",
+    "approval": "required",
+    "shell": false,
+    "pairing_code": "<redacted: the recording's pairing code is not published>",
+    "mdns": "off",
+    "state": "/tmp/qroom-l4-capture-t5-log-is-state",
+    "page": "http://127.0.0.1:8875/"
+  },
+  "tamper": {
+    "record_seq": 8,
+    "byte_offset": 1760,
+    "from_char": "2",
+    "to_char": "0",
+    "rule": "the first digit of the record's ms field, in the body of the line"
+  },
+  "provenance": {
+    "recorded_by": "tools/l4-tutorials/gen/capture-tutorials.mjs",
+    "daemon": "qroomd serve --sim-profile arm-6dof",
+    "listen": "127.0.0.1:8875",
+    "commands": "HTTP /session + /rpc against the real daemon",
+    "note": "recorded from a running kernel; the L1/L2/L3 fixtures were not touched"
+  },
+  "files": {
+    "events.log": {
+      "sha256": "5632e4f45a7519997e899d991fb069b952c01fd4316c71617fdc4cd61f46bf42",
+      "bytes": 5717
+    },
+    "observations.jsonl": {
+      "sha256": "b008c32a3f57dc4c47b0f2e1f22d01da56df1d2c3a97efe014378346849298b8",
+      "bytes": 10488
+    },
+    "calls.jsonl": {
+      "sha256": "6ad6ce906bbe4e781dbc77537f8456f426c5fb6d84180c6a1d7a0943da53be74",
+      "bytes": 6539
+    },
+    "profile.json": {
+      "sha256": "8174ef703867cc17136bc592d0d0cf0d53504a59d05b5e6d7dc8fbf9915e9f38",
+      "bytes": 3713
+    }
+  }
+}

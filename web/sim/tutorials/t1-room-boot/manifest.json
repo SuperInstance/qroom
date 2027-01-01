@@ -1,0 +1,66 @@
+{
+  "schema": "qroom-l4-tutorial/v1",
+  "id": "t1-room-boot",
+  "lesson": "T1",
+  "label": "T1 - what is a room: the board boots, the caps come from board.profile, the room id is in the header",
+  "tier": "replay",
+  "profile": "uno-q",
+  "sim": "uno-q",
+  "room": "8cf5473f7ae6",
+  "recorded": "2027-01-01T07:23:58.258Z",
+  "kernel": {
+    "version": "0.1.0",
+    "sha": "bfd56f32522e23202b678e23f802ab134a138bd6"
+  },
+  "contract": {
+    "kernel_version": "0.1.0",
+    "date": "2027-01-01T07:23:58.258Z",
+    "log_sha256": "595801b0095339f21845a382a898e1ab0f2257fc52e3d816fd1e6966cca6f006",
+    "observation_sha256": "6bb567eff6abe9c652147a56f471ba500dcfbe4000b428dd85fa8fb1ea73a9a6",
+    "profile_id": "uno-q",
+    "simulation": "SIMULATION"
+  },
+  "banner": {
+    "room": "8cf5473f7ae6",
+    "listen": "http://127.0.0.1:8871",
+    "board": "uno-q",
+    "board_source": "sim",
+    "profile": "uno-q",
+    "sim": "SIMULATION - sim board, not real pins",
+    "observation": "observations.jsonl",
+    "mcu_plane": "simulator",
+    "sim_clock": "live",
+    "approval": "required",
+    "shell": false,
+    "pairing_code": "<redacted: the recording's pairing code is not published>",
+    "mdns": "off",
+    "state": "/tmp/qroom-l4-capture-t1-room-boot",
+    "page": "http://127.0.0.1:8871/"
+  },
+  "tamper": null,
+  "provenance": {
+    "recorded_by": "tools/l4-tutorials/gen/capture-tutorials.mjs",
+    "daemon": "qroomd serve --sim-profile uno-q",
+    "listen": "127.0.0.1:8871",
+    "commands": "HTTP /session + /rpc against the real daemon",
+    "note": "recorded from a running kernel; the L1/L2/L3 fixtures were not touched"
+  },
+  "files": {
+    "events.log": {
+      "sha256": "595801b0095339f21845a382a898e1ab0f2257fc52e3d816fd1e6966cca6f006",
+      "bytes": 3496
+    },
+    "observations.jsonl": {
+      "sha256": "6bb567eff6abe9c652147a56f471ba500dcfbe4000b428dd85fa8fb1ea73a9a6",
+      "bytes": 2645
+    },
+    "calls.jsonl": {
+      "sha256": "7838118e1e5ef3af316056fcac6134af9aa41312487d4961f59e3cd2d8427251",
+      "bytes": 3895
+    },
+    "profile.json": {
+      "sha256": "3af31d1d288fc22e23db1a772ea0d5b3725de1b4f3958ffd793778480f048b37",
+      "bytes": 3525
+    }
+  }
+}
