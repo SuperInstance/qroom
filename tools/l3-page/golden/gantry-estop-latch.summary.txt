@@ -1,0 +1,25 @@
+schema qroom-sim-summary/v1
+ok true
+profile gantry-estop
+log VERIFIED records 15 head 873072b4d01fffd4104f792b4dc75ee566445967628f9d990348782e417c789e
+tape VERIFIED records 10 head 521836cb63bb9a2160cbfdd02a872d92a06600c3dbbba5f1bd8b190a8f37a1d4
+stage-rows 4
+row 11 home 0/5 gated=false latched=false latched_after=false ops=- note=winch home hash=84ed287a
+row 12 raise 1/5 gated=true latched=false latched_after=false ops=W_PWM duty 200 W_DIR level high note=raise the gantry hash=fb0f2ca4
+row 13 estop 3/5 gated=false latched=false latched_after=true ops=W_PWM duty 0 note=operator stop: the winch to duty 0, the room latched hash=d5ce95fa
+row 14 reset 4/5 gated=true latched=true latched_after=false ops=- note=keyed reset hash=a6107de9
+frames 10
+frame 1 reconcile - tick=0 W_PWM:unconfigured W_DIR:unconfigured KEY:unconfigured LATCH:unconfigured LED:unconfigured
+frame 2 tick - tick=0 W_PWM:unconfigured W_DIR:unconfigured KEY:unconfigured LATCH:unconfigured LED:unconfigured
+frame 3 stage home tick=0 W_PWM:unconfigured W_DIR:unconfigured KEY:unconfigured LATCH:unconfigured LED:unconfigured
+frame 4 stage raise tick=0 W_PWM:pwm:duty=200 W_DIR:output:level=high KEY:unconfigured LATCH:unconfigured LED:unconfigured
+frame 5 tick - tick=0 W_PWM:pwm:duty=200 W_DIR:output:level=high KEY:unconfigured LATCH:unconfigured LED:unconfigured
+frame 6 stage estop tick=0 W_PWM:pwm:duty=0 W_DIR:output:level=high KEY:unconfigured LATCH:unconfigured LED:unconfigured
+frame 7 tick - tick=0 W_PWM:pwm:duty=0 W_DIR:output:level=high KEY:unconfigured LATCH:unconfigured LED:unconfigured
+frame 8 operate - tick=0 W_PWM:pwm:duty=0 W_DIR:output:level=high KEY:output:level=high LATCH:unconfigured LED:unconfigured
+frame 9 tick - tick=0 W_PWM:pwm:duty=0 W_DIR:output:level=high KEY:output:level=high LATCH:unconfigured LED:unconfigured
+frame 10 stage reset tick=0 W_PWM:pwm:duty=0 W_DIR:output:level=high KEY:output:level=high LATCH:unconfigured LED:unconfigured
+refusals 2
+refusal 4 owner:l3-owner pipeline.stage latched stage=raise before_rows=-
+refusal 5 owner:l3-owner pipeline.stage key_required stage=reset before_rows=14
+problems 0

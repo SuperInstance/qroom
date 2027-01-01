@@ -1,0 +1,52 @@
+{
+  "schema": "qroom-l3-replay/v1",
+  "id": "no-profile-uno-q",
+  "label": "a room with no zoo profile - pipeline.stage is refused by name",
+  "tier": "replay",
+  "profile": null,
+  "sim": "uno-q",
+  "room": "e16979517a3f",
+  "recorded": "2027-01-01T06:52:50.449Z",
+  "kernel": {
+    "version": "0.1.0",
+    "sha": "e6270dcaf17e8e07014dec4d622f39d4c8c618c7"
+  },
+  "banner": {
+    "room": "e16979517a3f",
+    "listen": "http://127.0.0.1:8803",
+    "board": "uno-q",
+    "board_source": "sim",
+    "profile": null,
+    "sim": "SIMULATION: sim board, not real pins",
+    "observation": "observations.jsonl",
+    "mcu_plane": "simulator",
+    "sim_clock": "live",
+    "approval": "required",
+    "shell": false,
+    "pairing_code": "90214",
+    "mdns": "off",
+    "state": "/tmp/qroom-l3-capture-no-profile-uno-q",
+    "page": "http://127.0.0.1:8803/"
+  },
+  "provenance": {
+    "recorded_by": "tools/l3-page/gen/capture.mjs",
+    "daemon": "qroomd serve --sim-profile --sim uno-q",
+    "listen": "127.0.0.1:8803",
+    "commands": "HTTP /session + /rpc against the real daemon; the receipts are the kernel's own JSON",
+    "note": "recorded from a running kernel; the L2 golden fixtures were not touched"
+  },
+  "files": {
+    "events.log": {
+      "sha256": "6627f4ded2a6f7258285d894b9a33fb59890e764a2fc833e9c2283f649d54876",
+      "bytes": 2676
+    },
+    "observations.jsonl": {
+      "sha256": "190d39a84b275aff7651123556e98d1489c6a70fe2c1a88486d15b9a1b4af241",
+      "bytes": 2645
+    },
+    "calls.jsonl": {
+      "sha256": "f7dbb66bafc852d702c3210ea52d77daa66dff0ba1f1b5903b8742e20604045d",
+      "bytes": 409
+    }
+  }
+}

@@ -22,6 +22,29 @@ jobs:
       - uses: actions/checkout@v4
       - run: cargo test --workspace --locked
 
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: the page tier carries zero npm dependencies
+        run: |
+          set -euo pipefail
+          test ! -e package.json
+          test ! -d node_modules
+          test ! -e web/sim/package.json
+          test ! -d web/sim/node_modules
+      - name: the chain walker's KAT (three-way agreement)
+        run: node tools/l2-goldens/kat.mjs
+      - name: the chain walker's page-context stub
+        run: node tools/l2-goldens/browser-stub.mjs
+      - name: the L3 page KAT (stage rows, pins, angles, refusal codes)
+        run: node tools/l3-page/kat.mjs
+      - name: the L3 page-context stub (with and without DOM)
+        run: node tools/l3-page/browser-stub.mjs
+
   msrv:
     runs-on: ubuntu-latest
     steps:
@@ -35,6 +58,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: build the daemon
         run: cargo build --release -p qroomd --locked
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: the chain walker's three-way KAT (walker vs manifest vs the qroomd logs oracle)
+        run: node tools/l2-goldens/kat.mjs --qroomd ./target/release/qroomd
       - name: serve the sim board, pair, stage blink, fold and verify the log
         env:
           STATE: /tmp/qroom-ci-smoke

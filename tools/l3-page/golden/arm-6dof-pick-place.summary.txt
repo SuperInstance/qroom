@@ -1,0 +1,34 @@
+schema qroom-sim-summary/v1
+ok true
+profile arm-6dof
+log VERIFIED records 20 head af2f79736153165ba5671a8601e8caeebe60abc6e491b7efdbb5919e59cb0f47
+tape VERIFIED records 13 head 2f1e9943c14db16e9ab6aa0fc6d7a3578934171490b9e33e3532ae116e637c4e
+stage-rows 7
+row 11 home 0/7 gated=true latched=false latched_after=false ops=J0 duty 0 J1 duty 128 note=home pose hash=fe62c7ac
+row 12 approach 1/7 gated=true latched=false latched_after=false ops=J0 duty 0 J1 duty 180 J2 duty 60 note=reach toward the pick spot hash=31c5e094
+row 15 grip 2/7 gated=false latched=false latched_after=false ops=GRIP level high note=close the gripper on the part hash=bf589dda
+row 16 lift 3/7 gated=true latched=false latched_after=false ops=J2 duty 150 note=lift clear of the table hash=0c420dd6
+row 17 move 4/7 gated=true latched=false latched_after=false ops=J0 duty 200 note=swing to the place spot hash=ff1ff603
+row 18 place 5/7 gated=true latched=false latched_after=false ops=J1 duty 140 J2 duty 200 note=lower onto the spot hash=5e02bab3
+row 19 release 6/7 gated=true latched=false latched_after=false ops=GRIP level low note=open the gripper hash=9fa9d981
+frames 13
+frame 1 reconcile - tick=0 J0:unconfigured J1:unconfigured J2:unconfigured J3:unconfigured J4:unconfigured J5:unconfigured GRIP:unconfigured PART:unconfigured ESTOP:unconfigured LED:unconfigured
+frame 2 tick - tick=0 J0:unconfigured J1:unconfigured J2:unconfigured J3:unconfigured J4:unconfigured J5:unconfigured GRIP:unconfigured PART:unconfigured ESTOP:unconfigured LED:unconfigured
+frame 3 stage home tick=0 J0:pwm:duty=0:angle=0.000 J1:pwm:duty=128:angle=75.294 J2:unconfigured J3:unconfigured J4:unconfigured J5:unconfigured GRIP:unconfigured PART:unconfigured ESTOP:unconfigured LED:unconfigured
+frame 4 stage approach tick=0 J0:pwm:duty=0:angle=0.000 J1:pwm:duty=180:angle=105.882 J2:pwm:duty=60:angle=35.294 J3:unconfigured J4:unconfigured J5:unconfigured GRIP:unconfigured PART:unconfigured ESTOP:unconfigured LED:unconfigured
+frame 5 tick - tick=0 J0:pwm:duty=0:angle=0.000 J1:pwm:duty=180:angle=105.882 J2:pwm:duty=60:angle=35.294 J3:unconfigured J4:unconfigured J5:unconfigured GRIP:unconfigured PART:unconfigured ESTOP:unconfigured LED:unconfigured
+frame 6 stage grip tick=0 J0:pwm:duty=0:angle=0.000 J1:pwm:duty=180:angle=105.882 J2:pwm:duty=60:angle=35.294 J3:unconfigured J4:unconfigured J5:unconfigured GRIP:output:level=high PART:unconfigured ESTOP:unconfigured LED:unconfigured
+frame 7 tick - tick=0 J0:pwm:duty=0:angle=0.000 J1:pwm:duty=180:angle=105.882 J2:pwm:duty=60:angle=35.294 J3:unconfigured J4:unconfigured J5:unconfigured GRIP:output:level=high PART:unconfigured ESTOP:unconfigured LED:unconfigured
+frame 8 stage lift tick=0 J0:pwm:duty=0:angle=0.000 J1:pwm:duty=180:angle=105.882 J2:pwm:duty=150:angle=88.235 J3:unconfigured J4:unconfigured J5:unconfigured GRIP:output:level=high PART:unconfigured ESTOP:unconfigured LED:unconfigured
+frame 9 stage move tick=0 J0:pwm:duty=200:angle=141.176 J1:pwm:duty=180:angle=105.882 J2:pwm:duty=150:angle=88.235 J3:unconfigured J4:unconfigured J5:unconfigured GRIP:output:level=high PART:unconfigured ESTOP:unconfigured LED:unconfigured
+frame 10 tick - tick=0 J0:pwm:duty=200:angle=141.176 J1:pwm:duty=180:angle=105.882 J2:pwm:duty=150:angle=88.235 J3:unconfigured J4:unconfigured J5:unconfigured GRIP:output:level=high PART:unconfigured ESTOP:unconfigured LED:unconfigured
+frame 11 stage place tick=0 J0:pwm:duty=200:angle=141.176 J1:pwm:duty=140:angle=82.353 J2:pwm:duty=200:angle=117.647 J3:unconfigured J4:unconfigured J5:unconfigured GRIP:output:level=high PART:unconfigured ESTOP:unconfigured LED:unconfigured
+frame 12 stage release tick=0 J0:pwm:duty=200:angle=141.176 J1:pwm:duty=140:angle=82.353 J2:pwm:duty=200:angle=117.647 J3:unconfigured J4:unconfigured J5:unconfigured GRIP:output:level=low PART:unconfigured ESTOP:unconfigured LED:unconfigured
+frame 13 tick - tick=0 J0:pwm:duty=200:angle=141.176 J1:pwm:duty=140:angle=82.353 J2:pwm:duty=200:angle=117.647 J3:unconfigured J4:unconfigured J5:unconfigured GRIP:output:level=low PART:unconfigured ESTOP:unconfigured LED:unconfigured
+refusals 5
+refusal 3 client:l3-client pipeline.stage approval_required stage=lift before_rows=16
+refusal 5 client:l3-client pipeline.stage approval_denied stage=lift before_rows=16
+refusal 11 owner:l3-owner pipeline.stage unknown_stage stage=backflip before_rows=-
+refusal 12 owner:l3-owner pipeline.stage no_pin stage=grip before_rows=-
+refusal 13 owner:l3-owner pipeline.stage out_of_range stage=grip before_rows=-
+problems 0

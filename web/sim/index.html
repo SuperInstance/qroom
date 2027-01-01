@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qroom L3 — the hardware zoo, replayed (simulation)</title>
+<link rel="stylesheet" href="sim.css">
+</head>
+<body>
+
+<header>
+  <h1>qroom &middot; the hardware zoo, replayed</h1>
+  <p class="sub">A page that draws a robot from a recorded observation tape and shows the
+     pipeline spreadsheet beside it. Static, dependency-free, replay-only.</p>
+  <div id="banner" class="banner"></div>
+</header>
+
+<section class="toolbar">
+  <label for="bundle-picker">recording</label>
+  <select id="bundle-picker"></select>
+  <button id="play" type="button">play / pause</button>
+  <button id="step" type="button">next frame</button>
+  <label for="stage-filter">filter the sheet</label>
+  <input id="stage-filter" type="text" placeholder="stage, note, op, refusal code...">
+</section>
+
+<main>
+  <section class="left">
+    <h2>the piece</h2>
+    <div id="visual" class="visual"></div>
+    <div id="pose-caption" class="pose-caption"></div>
+    <h2>this frame, as recorded</h2>
+    <div id="frame-readout" class="readout"></div>
+    <h2>between the frames</h2>
+    <div id="gap-note" class="gap-note"></div>
+  </section>
+
+  <section class="right">
+    <h2>the pipeline sheet</h2>
+    <div id="stage-table" class="stage-table"></div>
+    <h2>refusals, as the kernel answered them</h2>
+    <div id="refusal-table" class="refusal-table"></div>
+    <h2>the tape</h2>
+    <div id="timeline" class="timeline"></div>
+    <h2>detail</h2>
+    <div id="detail" class="detail"></div>
+  </section>
+</main>
+
+<footer>
+  <p>REPLAY ONLY. This page never writes to a kernel and there is no writable endpoint here.
+     The public tier is a recorded session; a live daemon is a different tier with a
+     different label.</p>
+  <p>Every claim on this page comes from a field the page read: a log event, a tape frame,
+     the profile's declared data, or a recorded receipt. Where a frame is missing the page
+     says so instead of interpolating.</p>
+</footer>
+
+<script src="../qroom-chain.js"></script>
+<script src="qroom-sim.js"></script>
+<script>
+  window.addEventListener('DOMContentLoaded', function () {
+    QroomSim.boot({ doc: document, basePath: 'fixtures/' }).catch(function (e) {
+      var b = document.getElementById('banner');
+      var d = document.createElement('div');
+      d.className = 'banner-refuse';
+      d.textContent = 'the page could not load its recording: ' + (e && e.message ? e.message : e);
+      if (b) b.appendChild(d);
+    });
+  });
+</script>
+
+</body>
+</html>
