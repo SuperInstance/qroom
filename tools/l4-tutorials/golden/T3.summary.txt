@@ -1,0 +1,30 @@
+schema qroom-tutorial-summary/v1
+lesson T3
+bundle t3-caps-vs-perms
+ok true
+log VERIFIED records 15 head 6ff028d9078686383a549d1e56cc84f731eb66232f1c1a73f25ad979aaa8b2dc
+tape VERIFIED records 2 head 9b88598df50e4907591ed5b949c9e86e715d9240a355cabc212f31c754b0fe73
+steps 6
+step t3-s1 pass claims 2
+  claim t3-c-caps call_field pass :: the recorded call 1 (owner:l4-owner) board.profile result.caps = ["led","gpio_read","gpio_write","pwm","adc","i2c","wifi","bluetooth","rtos_sketch","debian","toolchain_c","toolchain_cpp","toolchain_python"]
+  claim t3-c-caps-sketch call_field pass :: the recorded call 1 (owner:l4-owner) board.profile result.caps = ["led","gpio_read","gpio_write","pwm","adc","i2c","wifi","bluetooth","rtos_sketch","debian","toolchain_c","toolchain_cpp","toolchain_python"]
+step t3-s2 pass claims 5
+  claim t3-c-install call pass :: the recorded call 2 (owner:l4-owner) app.install answered 200
+  claim t3-c-fit-ok call_field pass :: the recorded call 2 (owner:l4-owner) app.install result.fit.ok = true
+  claim t3-c-fit-pins call_field pass :: the recorded call 2 (owner:l4-owner) app.install result.fit.pins = ["D2","LED"]
+  claim t3-c-fit-issues call_field pass :: the recorded call 2 (owner:l4-owner) app.install result.fit.issues = []
+  claim t3-c-next call_field pass :: the recorded call 2 (owner:l4-owner) app.install result.next = "app.trial"
+step t3-s3 pass claims 3
+  claim t3-c-fit-refused call pass :: the recorded call 4 (owner:l4-owner) app.install answered 400 (does_not_fit)
+  claim t3-c-fit-cap call_field pass :: the recorded call 4 (owner:l4-owner) app.install message = "the app does not fit uno-q: {\"ok\":false,\"pins\":[\"D2\",\"LED\"],\"issues\":[{\"code\":\"flash_over\",\"detail\":\"sketch claims 4000 kB, MCU has 2048 kB\"}]}"
+  claim t3-c-fit-kb call_field pass :: the recorded call 4 (owner:l4-owner) app.install message = "the app does not fit uno-q: {\"ok\":false,\"pins\":[\"D2\",\"LED\"],\"issues\":[{\"code\":\"flash_over\",\"detail\":\"sketch claims 4000 kB, MCU has 2048 kB\"}]}"
+step t3-s4 pass claims 2
+  claim t3-c-client call pass :: the recorded call 3 (client:l4-client) app.install answered 403 (forbidden)
+  claim t3-c-client-msg call_field pass :: the recorded call 3 (client:l4-client) app.install message = "this session (Client) may not call app.install; it needs stage"
+step t3-s5 pass claims 2
+  claim t3-c-row-forbidden sheet_refusal_row pass :: the sheet has the refusal row forbidden from client:l4-client
+  claim t3-c-row-fit sheet_refusal_row pass :: the sheet has the refusal row does_not_fit from owner:l4-owner
+step t3-s6 pass claims 3
+  claim t3-c-staged call_field pass :: the recorded call 5 (owner:l4-owner) app.list result.staged.app = "blink"
+  claim t3-c-active call_field pass :: the recorded call 5 (owner:l4-owner) app.list result.active = null
+  claim t3-c-state call_field pass :: the recorded call 5 (owner:l4-owner) app.list result.apps[0].state = "staged"

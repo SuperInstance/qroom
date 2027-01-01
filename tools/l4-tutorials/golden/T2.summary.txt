@@ -1,0 +1,29 @@
+schema qroom-tutorial-summary/v1
+lesson T2
+bundle t2-knock-introduce
+ok true
+log VERIFIED records 14 head 17d4cf59b5ef532c9aa7295a7f38796173a2e70da4ad9cc11238a05a2082629a
+tape VERIFIED records 4 head 593d79219f7a625269c7212f59e84f8bf3016f239ceab794e49ec9727a7c513e
+steps 7
+step t2-s1 pass claims 3
+  claim t2-c-sessions log_event_count pass :: the log holds 3 session.open event(s)
+  claim t2-c-rotations log_event_count pass :: the log holds 4 pairing.rotate event(s)
+  claim t2-c-joins log_event_count pass :: the log holds 3 presence.join event(s)
+step t2-s2 pass claims 3
+  claim t2-c-owner perms_exact pass :: the owner session holds exactly [read, operate, stage, promote, rollback, logs, workspace, mcu_deploy, model_infer, shell_exec, manage]
+  claim t2-c-client perms_exact pass :: the client session holds exactly [read, operate, logs]
+  claim t2-c-agent perms_exact pass :: the agent session holds exactly [read, stage, promote, rollback, logs, workspace, mcu_deploy, model_infer, shell_exec]
+step t2-s3 pass claims 2
+  claim t2-c-client-write call pass :: the recorded call 2 (client:l4-client) hal.write answered 200
+  claim t2-c-tape-operate tape_frame pass :: the tape holds the frame at seq 3 (operate)
+step t2-s4 pass claims 2
+  claim t2-c-client-install call pass :: the recorded call 3 (client:l4-client) app.install answered 403 (forbidden)
+  claim t2-c-client-msg call_field pass :: the recorded call 3 (client:l4-client) app.install message = "this session (Client) may not call app.install; it needs stage"
+step t2-s5 pass claims 2
+  claim t2-c-agent-write call pass :: the recorded call 4 (agent:l4-agent) hal.write answered 403 (forbidden)
+  claim t2-c-agent-msg call_field pass :: the recorded call 4 (agent:l4-agent) hal.write message = "this session (Agent) may not call hal.write; it needs operate"
+step t2-s6 pass claims 2
+  claim t2-c-agent-decide call pass :: the recorded call 5 (agent:l4-agent) approval.decide answered 403 (forbidden)
+  claim t2-c-agent-decide-msg call_field pass :: the recorded call 5 (agent:l4-agent) approval.decide message = "this session (Agent) may not call approval.decide; it needs manage"
+step t2-s7 pass claims 1
+  claim t2-c-agent-list call pass :: the recorded call 6 (agent:l4-agent) app.list answered 200

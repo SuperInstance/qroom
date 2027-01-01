@@ -1,0 +1,26 @@
+schema qroom-tutorial-summary/v1
+lesson T5
+bundle t5-log-is-state
+ok true
+log VERIFIED records 21 head ff8b40decebf3e4f567bed8b296517f2b43f7210d0aa2fee2de6344ad233ee37
+tape VERIFIED records 13 head 5d972a3196327ff2319356b25e70da0706d5ba050c6e2bc3d5824aab4368a3ff
+steps 7
+step t5-s1 pass claims 3
+  claim t5-c-chain chain_verdict pass :: the log chain is VERIFIED (21 records)
+  claim t5-c-stages log_event_count pass :: the log holds 7 pipeline.stage event(s)
+  claim t5-c-contract fixture_contract pass :: the fixture carries the contract: kernel 0.1.0, date 2027-01-01T07:25:10.447Z, profile arm-6dof, log d04d354c, tape abb6138e, SIMULATION
+step t5-s2 pass claims 1
+  claim t5-c-untouched fixture_unchanged pass :: the recorded log still hashes to the manifest digest; the sandbox copy differs in exactly one byte and is a different array
+step t5-s3 pass claims 1
+  claim t5-c-target tamper_target pass :: the byte to flip is at offset 4291 of the log, in record 17 ('2' becomes '0')
+step t5-s4 pass claims 1
+  claim t5-c-break chain_break_at pass :: the tampered copy walked BROKEN at record 17, byte 4276 (the flipped byte is inside that line); 16 record(s) kept, 5 dropped
+step t5-s5 pass claims 1
+  claim t5-c-nodraw no_draw_past_break pass :: nothing at or past the break (record 17) is exposed: the page draws 3 row(s) and 16 record(s)
+step t5-s6 pass claims 1
+  claim t5-c-boundary trust_boundary_at pass :: the trust boundary is drawn at byte 4291, inside the broken line that starts at byte 4276
+step t5-s7 pass claims 1
+  claim t5-c-final-untouched fixture_unchanged pass :: the recorded log still hashes to the manifest digest; the sandbox copy differs in exactly one byte and is a different array
+tamper record 17 byte 4291 2->0
+tampered BROKEN kept 16 dropped 5 break_seq 17 break_byte 4276 in_line true
+tampered rows 3

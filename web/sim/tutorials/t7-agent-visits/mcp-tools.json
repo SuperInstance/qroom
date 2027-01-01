@@ -1,0 +1,304 @@
+{
+  "server": "qroom-mcp",
+  "protocol": "mcp",
+  "transport": "stdio",
+  "session_role": "agent",
+  "session_name": "l4-agent",
+  "tools": [
+    {
+      "name": "board_profile",
+      "description": "The board's hardware: model, MCU, pins, buses, capabilities. Read this before writing a sketch.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "vitals",
+      "description": "The room's own state: temperature, load, memory, and the band that decides whether forge work runs, waits or is refused.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mcu_info",
+      "description": "The MCU: state, running slot, heartbeat tick, every pin's mode and level.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "hal_read",
+      "description": "One pin's mode, level and duty.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pin": {
+            "type": "string",
+            "description": "Pin label, e.g. D2 or LED"
+          }
+        },
+        "required": [
+          "pin"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "hal_write",
+      "description": "Drive a pin from outside a sketch (needs operate). Refused while a running sketch owns the pin.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pin": {
+            "type": "string",
+            "description": "Pin label"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "low",
+              "high",
+              "float"
+            ]
+          }
+        },
+        "required": [
+          "pin",
+          "level"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "hal_pwm",
+      "description": "Drive a PWM pin (needs operate).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pin": {
+            "type": "string",
+            "description": "PWM-capable pin label"
+          },
+          "duty": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          }
+        },
+        "required": [
+          "pin",
+          "duty"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "app_list",
+      "description": "Installed apps: what is staged, running and on fallback, and the last trial report.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "app_stage",
+      "description": "Validate, fit to the board, compile and write an app to the stage slot. Never runs it. The manifest carries the operator's acceptance tests; the sketch is the RTOS rule table.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "manifest": {
+            "type": "string",
+            "description": "The app manifest (see docs/PROTOCOL.md)"
+          },
+          "sketch": {
+            "type": "string",
+            "description": "The sketch: {name, tick_ms, inputs, rules}"
+          }
+        },
+        "required": [
+          "manifest",
+          "sketch"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "app_trial",
+      "description": "Boot the staged build in the stage slot and run the operator's tests on real I/O. Returns the report; promotes nothing. Waits for the owner's approval when approvals are required.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "app_promote",
+      "description": "Promote the staged build that passed its trial to the inactive boot slot. Waits for the owner's approval when required.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "app_rollback",
+      "description": "Fall back to the previous app, or stop the running one when there is none.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "app_logs",
+      "description": "The room's event log since a sequence number (needs logs). The log is hash-chained; it is the record of what really happened.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pipeline_stage",
+      "description": "Record a pipeline stage on a hardware-zoo sim profile (--sim-profile). Ops drive profiled pins; gated pins and gated stages wait for the owner's approval.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string",
+            "description": "Stage name from the profile pipeline"
+          },
+          "note": {
+            "type": "string",
+            "description": "Optional note for the record"
+          },
+          "ops": {
+            "type": "string",
+            "description": "Optional pin ops: [{pin, duty} or {pin, level}]"
+          }
+        },
+        "required": [
+          "stage"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "fs_list",
+      "description": "List the agent's workspace files under a prefix.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "description": "Path prefix"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "fs_read",
+      "description": "Read a workspace text file.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Relative path"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "fs_write",
+      "description": "Write a workspace text file (at most 256 KB).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Relative path"
+          },
+          "content": {
+            "type": "string",
+            "description": "Text"
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "model_infer",
+      "description": "Spend a call on the room's configured model (needs model_infer).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "system": {
+            "type": "string",
+            "description": "The contract"
+          },
+          "user": {
+            "type": "string",
+            "description": "The situation"
+          }
+        },
+        "required": [
+          "system",
+          "user"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "approvals_pending",
+      "description": "Approvals waiting for the owner. There is no tool to grant one: the owner decides on the page.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "source": "qroomd --room http://127.0.0.1:8877 --token <agent> mcp (JSON-RPC 2.0 over stdio)"
+}

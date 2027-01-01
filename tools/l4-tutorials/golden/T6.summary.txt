@@ -1,0 +1,27 @@
+schema qroom-tutorial-summary/v1
+lesson T6
+bundle t6-danger-approval
+ok true
+log VERIFIED records 19 head 5374fef01d8b4f06c2ba05ebf04b73406b263c6ef8e08ed5a936d7de3c6dca8f
+tape VERIFIED records 4 head d68c890f4c5e31f58e17647b8376399e4b84b9c8e61a002cddb3b0fc46a4b762
+steps 6
+step t6-s1 pass claims 2
+  claim t6-c-202 call pass :: the recorded call 2 (agent:l4-agent) app.trial answered 202 (approval_required)
+  claim t6-c-id call_field pass :: the recorded call 2 (agent:l4-agent) app.trial approval_required = 4
+step t6-s2 pass claims 3
+  claim t6-c-request log_event pass :: events.log seq 15 (approval.request)
+  claim t6-c-action log_event_field pass :: events.log seq 15 data.action = "app.trial"
+  claim t6-c-ttl log_event_field pass :: events.log seq 15 data.ttl_ms = 60000
+step t6-s3 pass claims 3
+  claim t6-c-decide call pass :: the recorded call 4 (owner:l4-owner) approval.decide answered 200
+  claim t6-c-approve call_field pass :: the recorded call 4 (owner:l4-owner) approval.decide result.approve = true
+  claim t6-c-log-approve log_event_field pass :: events.log seq 16 data.approve = true
+step t6-s4 pass claims 4
+  claim t6-c-retry call pass :: the recorded call 5 (agent:l4-agent) app.trial answered 200
+  claim t6-c-retry-pass call_field pass :: the recorded call 5 (agent:l4-agent) app.trial result.pass = true
+  claim t6-c-begin log_event pass :: events.log seq 17 (deploy.trial.begin)
+  claim t6-c-end log_event pass :: events.log seq 18 (deploy.trial.end)
+step t6-s5 pass claims 2
+  claim t6-c-owner-manage perms_has pass :: the owner session holds manage
+  claim t6-c-agent-manage perms_has pass :: the agent session does not hold manage
+step t6-s6 unchecked claims 0

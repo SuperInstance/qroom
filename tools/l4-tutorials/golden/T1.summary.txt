@@ -1,0 +1,26 @@
+schema qroom-tutorial-summary/v1
+lesson T1
+bundle t1-room-boot
+ok true
+log VERIFIED records 14 head 75ffb96ed9e4d3a7aa525631234492632c55150c542910c5d9a4c1a7e57dec74
+tape VERIFIED records 2 head 0e1737db0d16d073653ff9d3352f490e6e03e7bfea3f3bfb8b12b12eb5704f83
+steps 4
+step t1-s1 pass claims 4
+  claim t1-c-room-id room_id_matches_log pass :: the header room 5339abd006f9 is the room the log opened itself with
+  claim t1-c-open log_event pass :: events.log seq 1 (room.open)
+  claim t1-c-boot log_event pass :: events.log seq 3 (mcu.reconcile)
+  claim t1-c-start log_event pass :: events.log seq 4 (kernel.start)
+step t1-s2 pass claims 4
+  claim t1-c-caps-count call_field pass :: the recorded call 1 (owner:l4-owner) board.profile result.caps = ["led","gpio_read","gpio_write","pwm","adc","i2c","wifi","bluetooth","rtos_sketch","debian","toolchain_c","toolchain_cpp","toolchain_python"]
+  claim t1-c-caps-sketch call_field pass :: the recorded call 1 (owner:l4-owner) board.profile result.caps = ["led","gpio_read","gpio_write","pwm","adc","i2c","wifi","bluetooth","rtos_sketch","debian","toolchain_c","toolchain_cpp","toolchain_python"]
+  claim t1-c-caps-pwm call_field pass :: the recorded call 1 (owner:l4-owner) board.profile result.caps = ["led","gpio_read","gpio_write","pwm","adc","i2c","wifi","bluetooth","rtos_sketch","debian","toolchain_c","toolchain_cpp","toolchain_python"]
+  claim t1-c-model call_field pass :: the recorded call 1 (owner:l4-owner) board.profile result.model = "uno-q"
+step t1-s3 pass claims 4
+  claim t1-c-contract fixture_contract pass :: the fixture carries the contract: kernel 0.1.0, date 2027-01-01T07:25:10.447Z, profile uno-q, log 3a249000, tape 349d9720, SIMULATION
+  claim t1-c-profile manifest_field pass :: the manifest contract.profile_id = "uno-q"
+  claim t1-c-simulation manifest_field pass :: the manifest contract.simulation = "SIMULATION"
+  claim t1-c-kernel manifest_field pass :: the manifest contract.kernel_version = "0.1.0"
+step t1-s4 pass claims 3
+  claim t1-c-chain chain_verdict pass :: the log chain is VERIFIED (14 records)
+  claim t1-c-sessions log_event_count pass :: the log holds 3 session.open event(s)
+  claim t1-c-presence log_event_count pass :: the log holds 3 presence.join event(s)

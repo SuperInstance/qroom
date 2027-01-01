@@ -1,0 +1,40 @@
+schema qroom-tutorial-summary/v1
+lesson T4
+bundle t4-forge-a-task
+ok true
+log VERIFIED records 22 head e0156415a86c43159f0191ae5bbddaf60a1e427e73e2ce6a37306540ddab0a91
+tape VERIFIED records 11 head e3a3df6b8a06642cdb7e76028fe99c631e15f4052751efbd55090598aac8ea36
+steps 7
+step t4-s1 pass claims 3
+  claim t4-c-manifest log_event pass :: events.log seq 14 (app.install)
+  claim t4-c-needs log_event_field pass :: events.log seq 14 data.manifest.needs = ["gpio_read","gpio_write","rtos_sketch"]
+  claim t4-c-title log_event_field pass :: events.log seq 14 data.manifest.app = "blink"
+step t4-s2 pass claims 4
+  claim t4-c-install call pass :: the recorded call 1 (owner:l4-owner) app.install answered 200
+  claim t4-c-next call_field pass :: the recorded call 1 (owner:l4-owner) app.install result.next = "app.trial"
+  claim t4-c-slot call_field pass :: the recorded call 2 (owner:l4-owner) app.list result.staged.slot = "stage"
+  claim t4-c-active call_field pass :: the recorded call 2 (owner:l4-owner) app.list result.active = null
+step t4-s3 pass claims 5
+  claim t4-c-trial call pass :: the recorded call 3 (owner:l4-owner) app.trial answered 200
+  claim t4-c-pass call_field pass :: the recorded call 3 (owner:l4-owner) app.trial result.pass = true
+  claim t4-c-case call_field pass :: the recorded call 3 (owner:l4-owner) app.trial result.cases[0].name = "button"
+  claim t4-c-case-ok call_field pass :: the recorded call 3 (owner:l4-owner) app.trial result.cases[0].ok = true
+  claim t4-c-heartbeat call_field pass :: the recorded call 3 (owner:l4-owner) app.trial result.heartbeat_ok = true
+step t4-s4 pass claims 3
+  claim t4-c-end log_event pass :: events.log seq 16 (deploy.trial.end)
+  claim t4-c-end-pass log_event_field pass :: events.log seq 16 data.report.pass = true
+  claim t4-c-end-case log_event_field pass :: events.log seq 16 data.report.cases[0].ok = true
+step t4-s5 pass claims 2
+  claim t4-c-deploy-frame tape_frame pass :: the tape holds the frame at seq 3 (deploy)
+  claim t4-c-deploy-blank tape_frame_has_no_configured_pins pass :: the tape frame at seq 3 (trigger deploy) carries no configured pin: nothing is proven about the pins at that moment
+step t4-s6 pass claims 6
+  claim t4-c-moved pin_moved pass :: the tape frame at seq 1 has LED null and the frame at seq 5 has it "high"
+  claim t4-c-task-row stage_row pass :: the sheet has the row for task at log seq 17 (0/5)
+  claim t4-c-stage-row stage_row pass :: the sheet has the row for stage at log seq 18 (1/5)
+  claim t4-c-trial-row stage_row pass :: the sheet has the row for trial at log seq 19 (2/5)
+  claim t4-c-promote-row stage_row pass :: the sheet has the row for promote at log seq 20 (3/5)
+  claim t4-c-receipt-row stage_row pass :: the sheet has the row for receipt at log seq 21 (4/5)
+step t4-s7 pass claims 3
+  claim t4-c-app call_field pass :: the recorded call 3 (owner:l4-owner) app.trial result.app = "blink"
+  claim t4-c-version call_field pass :: the recorded call 3 (owner:l4-owner) app.trial result.version = "0.1.0"
+  claim t4-c-digest call_field pass :: the recorded call 3 (owner:l4-owner) app.trial result.digest = "65f5cf15c28d6232f4285bf213450e50ab178992d0ebbc689895fb1a8bc5b9fe"

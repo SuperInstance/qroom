@@ -1,0 +1,59 @@
+{
+  "schema": "qroom-l4-tutorial-index/v1",
+  "recorded": "2027-01-01T07:25:10.447Z",
+  "tiers": {
+    "public": "replay only - static files, no writable endpoint, no code path that could create one",
+    "lan": "live - the same script run as kernel actions against a qroomd on 127.0.0.1 (opt-in)"
+  },
+  "tutorials": [
+    {
+      "id": "t1-room-boot",
+      "lesson": "T1",
+      "label": "T1 - what is a room: the board boots, the caps come from board.profile, the room id is in the header",
+      "profile": "uno-q",
+      "recorded": "2027-01-01T07:25:10.447Z"
+    },
+    {
+      "id": "t2-knock-introduce",
+      "lesson": "T2",
+      "label": "T2 - knock and introduce: owner, client and agent knock; the role ceiling decides what each may do",
+      "profile": "uno-q",
+      "recorded": "2027-01-01T07:25:10.447Z"
+    },
+    {
+      "id": "t3-caps-vs-perms",
+      "lesson": "T3",
+      "label": "T3 - caps vs perms: the board has the caps, the client has not the perm, and the refusal lands as a row",
+      "profile": "uno-q",
+      "recorded": "2027-01-01T07:25:10.447Z"
+    },
+    {
+      "id": "t4-forge-a-task",
+      "lesson": "T4",
+      "label": "T4 - forge a task: blink.json to the stage slot, to a trial, to a receipt",
+      "profile": "uno-q",
+      "recorded": "2027-01-01T07:25:10.447Z"
+    },
+    {
+      "id": "t5-log-is-state",
+      "lesson": "T5",
+      "label": "T5 - the log is the state: a sandbox copy, one flipped byte, and the chain walk stops",
+      "profile": "arm-6dof",
+      "recorded": "2027-01-01T07:25:10.447Z"
+    },
+    {
+      "id": "t6-danger-approval",
+      "lesson": "T6",
+      "label": "T6 - danger and approval: an agent asks for app.trial, gets a 202, and the owner decides",
+      "profile": "uno-q",
+      "recorded": "2027-01-01T07:25:10.447Z"
+    },
+    {
+      "id": "t7-agent-visits",
+      "lesson": "T7",
+      "label": "T7 - an agent visits: the MCP-shaped client does the same things, has no grant tool, and the owner still decides",
+      "profile": "uno-q",
+      "recorded": "2027-01-01T07:25:10.447Z"
+    }
+  ]
+}

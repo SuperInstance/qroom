@@ -1,0 +1,75 @@
+{
+  "schema": "qroom-sim-profile/v0",
+  "id": "uno-q",
+  "label": "UNO Q bench (simulated)",
+  "sim": "SIMULATION - sim board, not real pins",
+  "board": {
+    "model": "uno-q",
+    "arch": "aarch64",
+    "source": "sim",
+    "mpu": { "vendor": "Qualcomm Dragonwing", "name": "QRB2210", "cores": 4, "mhz": 2000 },
+    "gpu": "Adreno",
+    "npu": null,
+    "mcu": {
+      "name": "STM32U585",
+      "core": "Cortex-M33",
+      "mhz": 160,
+      "flash_kb": 2048,
+      "ram_kb": 786,
+      "rtos": "Zephyr (Arduino Core)",
+      "pins": [
+        { "id": "D0", "funcs": ["digital_in", "digital_out"], "note": "" },
+        { "id": "D1", "funcs": ["digital_in", "digital_out"], "note": "" },
+        { "id": "D2", "funcs": ["digital_in", "digital_out"], "note": "" },
+        { "id": "D3", "funcs": ["digital_in", "digital_out", "pwm"], "note": "" },
+        { "id": "D4", "funcs": ["digital_in", "digital_out"], "note": "" },
+        { "id": "D5", "funcs": ["digital_in", "digital_out", "pwm"], "note": "" },
+        { "id": "D6", "funcs": ["digital_in", "digital_out", "pwm"], "note": "" },
+        { "id": "D7", "funcs": ["digital_in", "digital_out"], "note": "" },
+        { "id": "D8", "funcs": ["digital_in", "digital_out"], "note": "" },
+        { "id": "D9", "funcs": ["digital_in", "digital_out", "pwm"], "note": "" },
+        { "id": "D10", "funcs": ["digital_in", "digital_out", "pwm"], "note": "" },
+        { "id": "D11", "funcs": ["digital_in", "digital_out", "pwm"], "note": "" },
+        { "id": "D12", "funcs": ["digital_in", "digital_out"], "note": "" },
+        { "id": "D13", "funcs": ["digital_in", "digital_out"], "note": "" },
+        { "id": "A0", "funcs": ["analog_in", "digital_in"], "note": "" },
+        { "id": "A1", "funcs": ["analog_in", "digital_in"], "note": "" },
+        { "id": "A2", "funcs": ["analog_in", "digital_in"], "note": "" },
+        { "id": "A3", "funcs": ["analog_in", "digital_in"], "note": "" },
+        { "id": "A4", "funcs": ["analog_in", "digital_in"], "note": "" },
+        { "id": "A5", "funcs": ["analog_in", "digital_in"], "note": "" },
+        { "id": "LED", "funcs": ["digital_out"], "note": "MCU user LED" }
+      ],
+      "buses": [ { "kind": "i2c", "unit": 1, "label": "qwiic" } ]
+    },
+    "os": "Debian",
+    "ram_mb": 2048,
+    "storage_mb": 16384,
+    "caps": ["adc", "bluetooth", "debian", "gpio_read", "gpio_write", "i2c", "led", "pwm", "rtos_sketch", "toolchain_c", "toolchain_cpp", "toolchain_python", "wifi"],
+    "toolchains": ["c", "cpp", "python"],
+    "model_tiers": ["remote-api"],
+    "unverified": ["simulated: 2048 MB RAM and 16384 MB storage are declared, not measured"],
+    "probed_at": null
+  },
+  "actuators": [],
+  "sensors": [
+    { "kind": "i2c_temp", "bus": 1, "addr": 72, "label": "TC74 @0x48 on qwiic", "quiet": false },
+    { "kind": "i2c_temp", "bus": 1, "addr": 73, "label": "missing-heartbeat demo sensor @0x49 (absent by profile)", "quiet": true }
+  ],
+  "pipeline": ["task", "stage", "trial", "promote", "receipt"],
+  "danger": {
+    "gate_operate_on": [],
+    "gated_stages": [],
+    "ungated_stages": [],
+    "keyed_stages": [],
+    "key_pin": null,
+    "latch_on_stage": null,
+    "latch_clear_stage": null
+  },
+  "failure_modes": [
+    "missing heartbeat: a sketch reading the quiet sensor at 0x49 holds its last value and its output pin goes still while the tick keeps moving - the absence shape, classified not guessed"
+  ],
+  "unverified": [
+    "the classic UNO PWM layout is the prior from docs, not a measurement"
+  ]
+}

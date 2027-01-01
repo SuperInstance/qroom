@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qroom L4 — the LAN live tier (simulation)</title>
+<link rel="stylesheet" href="../web/sim/sim.css">
+</head>
+<body>
+
+<header>
+  <h1>qroom &middot; the LAN live tier</h1>
+  <p class="sub">THIS PAGE CAN WRITE. It is the live tier: the owner's GRANT and DECLINE
+     buttons are a real <code>approval.decide</code> against a <code>qroomd</code> on
+     127.0.0.1. It is NOT part of the public build — the public tier is replay-only
+     static files and this page is not in it.</p>
+  <div id="live-banner" class="banner"></div>
+</header>
+
+<section class="toolbar">
+  <label for="daemon">daemon</label>
+  <input id="daemon" type="text" value="http://127.0.0.1:8801" size="28">
+  <label for="code">pairing code</label>
+  <input id="code" type="text" value="" size="8" placeholder="state/pairing.code">
+  <label for="role">role</label>
+  <input id="role" type="text" value="owner" size="8">
+  <button id="pair" type="button">pair</button>
+  <button id="refresh" type="button">pending approvals</button>
+</section>
+
+<main>
+  <section class="left">
+    <h2>the approvals waiting</h2>
+    <div id="approvals" class="readout"></div>
+    <h2>what the page did</h2>
+    <div id="live-log" class="detail"></div>
+  </section>
+  <section class="right">
+    <h2>the rules of this tier</h2>
+    <div class="readout">
+      <div class="detail-line">LAN TIER — LIVE. Every button on this page is a real kernel call.</div>
+      <div class="detail-line">The daemon binds 127.0.0.1 only. A tunnel or a public endpoint is a
+        DIFFERENT BUILD, and this page refuses any host that is not the loopback.</div>
+      <div class="detail-line">One grant buys one call, for exactly the call that was asked for, and it
+        expires (TTL 60 s). The pairing code ROTATES after every successful pairing.</div>
+      <div class="detail-line">SIMULATION — the room may be a sim board. The angle on any drawing is a
+        drawing of PWM duty, never an encoder reading.</div>
+      <div class="detail-line">The public tier (Pages) is REPLAY ONLY: static files, no writable
+        endpoint, and no code path that could create one. This file is outside the published tree.</div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Serve this from the repository root on 127.0.0.1 — for example
+     <code>python3 -m http.server 8080 --bind 127.0.0.1</code> — and open
+     <code>/live/</code>. The daemon it talks to must be a qroomd you started with
+     <code>--listen 127.0.0.1:PORT</code>.</p>
+</footer>
+
+<script src="qroom-live.js"></script>
+<script>
+  window.addEventListener('DOMContentLoaded', function () {
+    var token = null;
+    var log = [];
+    function say(line) {
+      log.push(line);
+      var box = document.getElementById('live-log');
+      while (box.firstChild) box.removeChild(box.firstChild);
+      log.forEach(function (t) {
+        var d = document.createElement('div');
+        d.className = 'detail-line';
+        d.textContent = t;
+        box.appendChild(d);
+      });
+    }
+    function banner(text, cls) {
+      var b = document.getElementById('live-banner');
+      var d = document.createElement('div');
+      d.className = cls || 'banner-line';
+      d.textContent = text;
+      b.appendChild(d);
+    }
+    function base() { return document.getElementById('daemon').value; }
+
+    document.getElementById('pair').addEventListener('click', function () {
+      QroomLive.pair(base(), document.getElementById('code').value,
+                     document.getElementById('role').value, 'live-page')
+        .then(function (r) {
+          token = r.token;
+          say('paired as ' + r.session.role + ' (session ' + r.session.id + '), perms [' +
+              r.session.perms.join(', ') + ']');
+        })
+        .catch(function (e) { banner('pairing failed: ' + e.message, 'banner-refuse'); });
+    });
+
+    function refresh() {
+      if (!token) { banner('pair first', 'banner-refuse'); return; }
+      QroomLive.pending(base(), token).then(function (r) {
+        var box = document.getElementById('approvals');
+        while (box.firstChild) box.removeChild(box.firstChild);
+        if (!r.approvals.length) {
+          var none = document.createElement('div');
+          none.className = 'muted';
+          none.textContent = 'nothing is waiting for the owner.';
+          box.appendChild(none);
+          return;
+        }
+        r.approvals.forEach(function (a) {
+          var row = document.createElement('div');
+          row.className = 'lesson-line';
+          row.textContent = 'approval #' + a.id + ' — ' + a.action + ' — asked by session ' +
+            a.requester + ' — expires in ' + a.ttl_ms + ' ms';
+          box.appendChild(row);
+          ['GRANT', 'DECLINE'].forEach(function (label) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = label + ' #' + a.id;
+            b.addEventListener('click', function () {
+              QroomLive.decide(base(), token, a.id, label === 'GRANT').then(function (res) {
+                say(label + ' # ' + a.id + ' -> ' + res.status + ' ' + JSON.stringify(res.receipt));
+                refresh();
+              }).catch(function (e) { banner('decide failed: ' + e.message, 'banner-refuse'); });
+            });
+            box.appendChild(b);
+          });
+        });
+      }).catch(function (e) { banner('cannot read the approvals: ' + e.message, 'banner-refuse'); });
+    }
+
+    document.getElementById('refresh').addEventListener('click', refresh);
+  });
+</script>
+
+</body>
+</html>
