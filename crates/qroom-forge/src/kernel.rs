@@ -722,11 +722,13 @@ impl Kernel {
 
     /// Append an event on behalf of `actor` (a session label).
     pub fn emit_as(&mut self, actor: &str, kind: &str, data: Json) -> io::Result<Event> {
-        let ev = self
+        let (ev, h) = self
             .log
-            .append(kind, actor, data, Stamp::now(self.clock.as_ref()))?;
+            .append_hashed(kind, actor, data, Stamp::now(self.clock.as_ref()))?;
         self.apply(&ev);
-        let payload = ev.to_json();
+        // The wire event carries its chain hash and seq, so a page can
+        // verify liveness against its own walk without reading the file.
+        let payload = ev.to_wire(&h);
         self.subscribers
             .retain(|s| s.tx.send(payload.clone()).is_ok());
         Ok(ev)
@@ -1685,11 +1687,11 @@ impl Kernel {
         let since = args.uint("since").unwrap_or(0) as u64;
         let limit = args.uint("limit").unwrap_or(200).min(5_000) as usize;
         let mut out = Vec::new();
-        for ev in self.log.events().skip(since as usize) {
+        for (ev, h) in self.log.events_hashed().skip(since as usize) {
             if out.len() >= limit {
                 break;
             }
-            out.push(ev.to_json());
+            out.push(ev.to_wire(h));
         }
         let to = since + out.len() as u64;
         Ok(Json::obj(vec![

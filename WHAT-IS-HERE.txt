@@ -1,17 +1,27 @@
-qroom 0.1.0 — what is in this archive
+qroom 0.1.0 — what is in this tree
 
-  The source of commit c32f438 on main (README.md, docs/CHARTER.md,
-  docs/PROTOCOL.md, six crates, examples), plus
+  Source at published commit b9b0c10 (README.md, docs/CHARTER.md,
+  docs/PROTOCOL.md, six crates, examples) plus the open P1 production-lane
+  changes (sim heartbeat clock on the kernel thread with `--sim-clock
+  live|frozen`, per-event chain hashes on the HTTP/WS wire, the log
+  adversarial battery, and the PROTOCOL/CHARTER tamper + hash-formula doc
+  alignment). See the SuperInstance/qroom PR queue (#1-#4 plus the P1
+  lanes) — nothing is claimed here that a test does not pin.
 
-    bin/qroomd-x86_64-linux   the release daemon for x86_64 Linux, built
-                               from the same commit (glibc). Try it on a PC:
-                               ./qroomd-x86_64-linux serve --sim uno-q --approval off
-
-  The boards are aarch64. Every crate compiles for aarch64-unknown-linux-gnu;
-  the link was not verified here (no aarch64 toolchain). On the board:
+  The boards are aarch64. Every crate compiles for aarch64-unknown-linux-gnu
+  and for x86_64. On the board:
     cargo build --release -p qroomd
   Nothing in 0.1 talks to a real MCU: the MCU plane is a simulator and the
-  daemon says so in its banner.
+  daemon says so in its banner ("mcu_plane":"simulator"). The simulated
+  plane now ticks in real time on the kernel thread (docs/CHARTER.md),
+  so a promoted sketch heartbeats while the room is idle.
 
-  Measured: 122 tests / 14 suites, 0 external crates, 0 unsafe, clippy silent.
+  Measured on the Thor (Jetson AGX, aarch64, rust stable 1.101.0 and the
+  declared MSRV 1.75): 143 tests / 15 result blocks passing, 1.75.0 green
+  with --locked, 0 external crates, 0 unsafe (forbid(unsafe_code) in every
+  crate), clippy --all-targets -D warnings silent, cargo fmt clean. The
+  original 0.1 x86_64 archive measured 122 tests / 14 suites at commit
+  c32f438; that claim predates the published tree and is kept only as
+  history here.
+
   Not measured: real boards, a live model, mDNS across machines.
