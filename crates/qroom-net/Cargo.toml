@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "QRoom room kernel — the LAN surface: HTTP/1.1, WebSocket, mDNS discovery and an HTTP model client"
+readme = "README.md"
 
 [dependencies]
 qroom-core.workspace = true

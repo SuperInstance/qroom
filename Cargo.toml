@@ -10,18 +10,18 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.75"
 license = "MIT"
 repository = "https://github.com/SuperInstance/qroom"
 
 [workspace.dependencies]
-qroom-core = { path = "crates/qroom-core", version = "0.1.0" }
-qroom-hal = { path = "crates/qroom-hal", version = "0.1.0" }
-qroom-net = { path = "crates/qroom-net", version = "0.1.0" }
-qroom-forge = { path = "crates/qroom-forge", version = "0.1.0" }
-qroom-mcp = { path = "crates/qroom-mcp", version = "0.1.0" }
+qroom-core = { path = "crates/qroom-core", version = "0.1.1" }
+qroom-hal = { path = "crates/qroom-hal", version = "0.1.1" }
+qroom-net = { path = "crates/qroom-net", version = "0.1.1" }
+qroom-forge = { path = "crates/qroom-forge", version = "0.1.1" }
+qroom-mcp = { path = "crates/qroom-mcp", version = "0.1.1" }
 
 [profile.release]
 opt-level = 3

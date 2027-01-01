@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "QRoom room kernel — the kernel itself: sessions, app supervisor, watchdog, forge loop, experience"
+readme = "README.md"
 
 [dependencies]
 qroom-core.workspace = true
