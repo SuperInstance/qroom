@@ -16,7 +16,9 @@ use qroom_core::time::ManualClock;
 use qroom_core::vitality::{Band, Vitality};
 use qroom_forge::experience::Outcome;
 use qroom_forge::forge::ForgeTask;
-use qroom_forge::kernel::{action_spec, ApprovalPolicy, Kernel, KernelConfig, Receipt, ACTIONS};
+use qroom_forge::kernel::{
+    action_spec, ApprovalPolicy, Kernel, KernelConfig, Receipt, SimClock, ACTIONS,
+};
 use qroom_forge::ScriptedModel;
 use qroom_hal::{sim_board, McuState, SimBridge, Slot, Stimulus};
 
@@ -1598,4 +1600,162 @@ fn receipts_map_to_http_and_wire() {
         "the owner holds every permission"
     );
     let _ = std::fs::remove_dir_all(&r.dir);
+}
+
+/// Witnessed red on a live `qroomd serve` (Thor, 2026-12-31): the kernel
+/// thread ticks the watchdog against `bridge.info().tick`, but the
+/// simulator only advances its heartbeat when something calls
+/// `Bridge::advance`, and nothing does while the room is idle. About
+/// `watchdog_ms` after a promotion the watchdog rolls the freshly promoted
+/// app back with `heartbeat silent` even though nothing faulted. Every
+/// existing watchdog test drives a `ManualClock` and calls `tick()` by hand,
+/// so the `spawn()` + `SystemClock` path that `serve` actually runs has no
+/// coverage of the idle loop. This test pins the behaviour serve must have
+/// — a promoted app that never faults stays active — and fails until the
+/// simulation time source is decided (production checklist).
+#[test]
+fn a_promoted_app_stays_active_while_the_room_is_idle() {
+    let dir = state_dir("idle-heartbeat");
+    let mut cfg = config(&dir, ApprovalPolicy::Off);
+    cfg.pairing_code = Some(CODE.into());
+    let h = qroom_forge::kernel::spawn(cfg, Box::new(SimBridge::new(&board()))).unwrap();
+    let (p, _) = h.pair(CODE, Role::Owner, "casey", None).unwrap();
+    let o = p.session.id;
+    let mut args = Json::obj(vec![("manifest", manifest("9.9.9", 2_000))]);
+    args.set_in_place("sketch", button_led());
+    let r = h.call("app.install", args, Some(o));
+    assert!(r.ok, "install: {r:?}");
+    let r = h.call("app.trial", Json::Null, Some(o));
+    assert!(r.ok && r.result.bool("pass") == Some(true), "trial: {r:?}");
+    let r = h.call("app.promote", Json::Null, Some(o));
+    assert!(r.ok, "promote: {r:?}");
+    // Idle: no HIL, no fault, no new calls. Well past watchdog_ms (2 s), the
+    // kernel thread has ticked on the real clock ~16 times.
+    std::thread::sleep(std::time::Duration::from_millis(5_000));
+    let apps = h
+        .snapshot()
+        .unwrap()
+        .get("apps")
+        .cloned()
+        .unwrap_or(Json::Null);
+    let active = apps
+        .get("active")
+        .and_then(|a| a.str("app"))
+        .unwrap_or("nothing")
+        .to_string();
+    let _ = h.shutdown();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        active, "blink",
+        "the promoted app must survive an idle room: a simulated heartbeat that never advances is not a fault"
+    );
+}
+
+/// The frozen-clock complement of the idle test: with `SimClock::Frozen` —
+/// the 0.1 artifact, kept honest behind `--sim-clock frozen` — the same
+/// spawned room starves the watchdog and rolls a healthy app back. Together
+/// the two tests prove the spawned-clock watchdog discriminates on the
+/// heartbeat, not on the wall: live ticks survive past `watchdog_ms`, frozen
+/// silence does not, and the rollback names the reason.
+#[test]
+fn a_frozen_sim_clock_still_starves_the_watchdog_on_the_spawned_clock() {
+    let dir = state_dir("idle-heartbeat-frozen");
+    let mut cfg = config(&dir, ApprovalPolicy::Off);
+    cfg.pairing_code = Some(CODE.into());
+    cfg.sim_clock = SimClock::Frozen;
+    let h = qroom_forge::kernel::spawn(cfg, Box::new(SimBridge::new(&board()))).unwrap();
+    let (p, _) = h.pair(CODE, Role::Owner, "casey", None).unwrap();
+    let o = p.session.id;
+    let mut args = Json::obj(vec![("manifest", manifest("9.9.9", 1_500))]);
+    args.set_in_place("sketch", button_led());
+    assert!(h.call("app.install", args, Some(o)).ok);
+    let r = h.call("app.trial", Json::Null, Some(o));
+    assert!(r.ok && r.result.bool("pass") == Some(true), "trial: {r:?}");
+    assert!(h.call("app.promote", Json::Null, Some(o)).ok, "promote");
+    std::thread::sleep(std::time::Duration::from_millis(4_000));
+    let apps = h
+        .snapshot()
+        .unwrap()
+        .get("apps")
+        .cloned()
+        .unwrap_or(Json::Null);
+    let active = apps
+        .get("active")
+        .and_then(|a| a.str("app"))
+        .unwrap_or("nothing")
+        .to_string();
+    let log = h.call("log.read", Json::obj(vec![("since", Json::i(0))]), Some(o));
+    let _ = h.shutdown();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        active, "nothing",
+        "a frozen simulated clock must starve the watchdog: the rollback is the point of this leg"
+    );
+    let events = log.result.list("events").unwrap_or(&[]);
+    let rb = events
+        .iter()
+        .find(|e| e.str("kind") == Some("deploy.rollback"))
+        .expect("the frozen clock must produce a deploy.rollback");
+    assert_eq!(rb.str("actor"), Some("watchdog"));
+    assert!(
+        rb.get("data")
+            .and_then(|d| d.str("reason"))
+            .unwrap_or("")
+            .contains("heartbeat silent"),
+        "the rollback must name heartbeat silence: {rb:?}"
+    );
+}
+
+/// The kill condition QB9 wrote for the sim clock: "clock advances without
+/// updating `mcu.tick`". A promoted blink on the live sim clock must grow
+/// its heartbeat while the room is idle — no trial, no HIL step — and the
+/// MCU must still report `running` with the app active.
+#[test]
+fn the_live_sim_clock_grows_the_heartbeat_while_the_room_is_idle() {
+    let dir = state_dir("idle-heartbeat-ticks");
+    let mut cfg = config(&dir, ApprovalPolicy::Off);
+    cfg.pairing_code = Some(CODE.into());
+    let h = qroom_forge::kernel::spawn(cfg, Box::new(SimBridge::new(&board()))).unwrap();
+    let (p, _) = h.pair(CODE, Role::Owner, "casey", None).unwrap();
+    let o = p.session.id;
+    let mut args = Json::obj(vec![("manifest", manifest("9.9.9", 5_000))]);
+    args.set_in_place("sketch", button_led());
+    assert!(h.call("app.install", args, Some(o)).ok);
+    let tr = h.call("app.trial", Json::Null, Some(o));
+    assert!(
+        tr.ok && tr.result.bool("pass") == Some(true),
+        "trial: {tr:?}"
+    );
+    assert!(h.call("app.promote", Json::Null, Some(o)).ok);
+    let before = h
+        .snapshot()
+        .unwrap()
+        .get("mcu")
+        .and_then(|m| m.uint("tick"))
+        .unwrap_or(0);
+    std::thread::sleep(std::time::Duration::from_millis(1_200));
+    let snap = h.snapshot().unwrap();
+    let after = snap.get("mcu").and_then(|m| m.uint("tick")).unwrap_or(0);
+    let state = snap
+        .get("mcu")
+        .and_then(|m| m.str("state"))
+        .unwrap_or("?")
+        .to_string();
+    let active = snap
+        .get("apps")
+        .and_then(|a| a.get("active"))
+        .and_then(|a| a.str("app"))
+        .unwrap_or("nothing")
+        .to_string();
+    let _ = h.shutdown();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(state, "running", "the simulated MCU must stay running");
+    assert_eq!(
+        active, "blink",
+        "a ticking heartbeat must not be rolled back"
+    );
+    assert!(
+        after > before,
+        "the idle sim clock must move mcu.tick: before {before}, after {after}"
+    );
 }

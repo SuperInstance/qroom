@@ -4,7 +4,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use qroom_core::json::Json;
-use qroom_forge::kernel::ApprovalPolicy;
+use qroom_forge::kernel::{ApprovalPolicy, SimClock};
 
 /// Options that apply to every command.
 #[derive(Debug, Clone, PartialEq)]
@@ -90,6 +90,9 @@ pub struct Serve {
     pub shell: bool,
     /// Simulate this board instead of probing (and the MCU is simulated too).
     pub sim: Option<String>,
+    /// Whether the simulated MCU plane ticks by real time (live) or only
+    /// during trials (frozen, the 0.1 watchdog-starving artifact).
+    pub sim_clock: SimClock,
     /// Declared RAM for the simulator.
     pub ram: Option<u32>,
     /// Declared storage for the simulator.
@@ -139,6 +142,7 @@ const SERVE_FLAGS: &[&str] = &[
     "--approval",
     "--shell",
     "--sim",
+    "--sim-clock",
     "--ram",
     "--storage",
     "--model",
@@ -313,6 +317,11 @@ pub fn parse(argv: &[String]) -> Result<Cli, String> {
                 approval,
                 shell: has("--shell"),
                 sim,
+                sim_clock: match get("--sim-clock") {
+                    None => SimClock::default(),
+                    Some(v) => SimClock::parse(&v)
+                        .ok_or_else(|| format!("--sim-clock is live or frozen, not {v:?}"))?,
+                },
                 ram,
                 storage,
                 model,
@@ -411,7 +420,8 @@ pub fn usage() -> String {
 usage: qroomd <command> [options]          global: --state DIR  --room http://host:port  --token BEARER
 
   serve    run the daemon      [--listen ADDR=127.0.0.1:8787; a LAN bind is an explicit opt-in, e.g. --listen 0.0.0.0:8787] [--approval required|off] [--shell]
-                               [--sim uno-q|ventuno-q [--ram MB --storage MB]] [--model NAME=http://.../v1/chat/completions]
+                               [--sim uno-q|ventuno-q [--ram MB --storage MB]] [--sim-clock live|frozen]
+                               [--model NAME=http://.../v1/chat/completions]
                                [--pairing-code 123456] [--no-mdns] [--instance NAME] [--until-stdin-close]
   probe    print the board      [--sim uno-q|ventuno-q]
   pair     print the pairing code from --state
@@ -485,11 +495,12 @@ mod tests {
             panic!()
         };
         assert_eq!(
-            (s.listen, s.approval, s.mdns),
+            (s.listen, s.approval, s.mdns, s.sim_clock),
             (
                 SocketAddr::from(([127, 0, 0, 1], 8787)),
                 ApprovalPolicy::Required,
-                true
+                true,
+                SimClock::Live
             )
         );
         // A LAN bind stays available as an explicit opt-in.
@@ -498,6 +509,14 @@ mod tests {
             panic!()
         };
         assert_eq!(lan.listen, SocketAddr::from(([0, 0, 0, 0], 8787)));
+        let Command::Serve(s) = p(&["serve", "--sim-clock", "frozen"]).unwrap().command else {
+            panic!()
+        };
+        assert_eq!(s.sim_clock, SimClock::Frozen);
+        assert_eq!(
+            p(&["serve", "--sim-clock", "wall"]).unwrap_err(),
+            "--sim-clock is live or frozen, not \"wall\""
+        );
         assert_eq!(
             p(&["serve", "--approval=sometimes"]).unwrap_err(),
             "--approval is required or off, not \"sometimes\""

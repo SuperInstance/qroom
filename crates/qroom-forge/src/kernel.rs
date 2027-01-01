@@ -70,6 +70,42 @@ impl ApprovalPolicy {
     }
 }
 
+/// The simulated MCU plane's clock.
+///
+/// `Live` is the production answer for a simulator: the kernel thread
+/// advances the simulated plane by real elapsed time, so a promoted sketch
+/// heartbeats on its own and the wall watchdog judges it the way it judges
+/// hardware. `Frozen` keeps the 0.1 artifact — simulated time moves only
+/// during trials — so a test can still witness a healthy app starve the
+/// watchdog and prove the rollback leg of the same code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SimClock {
+    /// The kernel thread advances a simulated plane by real elapsed time.
+    #[default]
+    Live,
+    /// Simulated time moves only during trials (the 0.1 behavior).
+    Frozen,
+}
+
+impl SimClock {
+    /// Wire/cli name.
+    pub fn name(self) -> &'static str {
+        match self {
+            SimClock::Live => "live",
+            SimClock::Frozen => "frozen",
+        }
+    }
+
+    /// Parse a wire/cli name.
+    pub fn parse(s: &str) -> Option<SimClock> {
+        match s {
+            "live" => Some(SimClock::Live),
+            "frozen" => Some(SimClock::Frozen),
+            _ => None,
+        }
+    }
+}
+
 /// Everything the kernel needs to start.
 #[derive(Clone)]
 pub struct KernelConfig {
@@ -92,6 +128,9 @@ pub struct KernelConfig {
     pub shell_enabled: bool,
     /// The model this kernel may spend calls on, for `model.infer` and the forge.
     pub model: Option<Arc<dyn Model + Send + Sync>>,
+    /// Whether a simulated MCU plane ticks by real time (Live) or only during
+    /// trials (Frozen, the 0.1 artifact).
+    pub sim_clock: SimClock,
 }
 
 impl KernelConfig {
@@ -108,6 +147,7 @@ impl KernelConfig {
             limits: Limits::default(),
             shell_enabled: false,
             model: None,
+            sim_clock: SimClock::default(),
         }
     }
 }
@@ -2461,6 +2501,13 @@ pub fn spawn(cfg: KernelConfig, bridge: Box<dyn Bridge>) -> io::Result<KernelHan
         .spawn(move || {
             let mut k = kernel;
             let mut tick_no: u64 = 0;
+            // The sim clock: a simulated plane moves by real elapsed time on
+            // the kernel thread, so a promoted sketch heartbeats while the
+            // room is idle. A hardware plane ticks on the chip's own clock
+            // and is never advanced from here; `SimClock::Frozen` keeps the
+            // 0.1 artifact (time moves only during trials) for tests.
+            let sim_plane = k.cfg.sim_clock == SimClock::Live && k.bridge.is_simulated();
+            let mut wall = std::time::Instant::now();
             let reason = loop {
                 if tick_no % 8 == 0 {
                     let n = tick_no / 8 + 1;
@@ -2492,6 +2539,13 @@ pub fn spawn(cfg: KernelConfig, bridge: Box<dyn Bridge>) -> io::Result<KernelHan
                     }
                     Err(mpsc::RecvTimeoutError::Timeout) => {}
                 }
+                if sim_plane {
+                    let ms = wall.elapsed().as_millis();
+                    if ms > 0 {
+                        k.bridge.advance(ms.min(u32::MAX as u128) as u32);
+                    }
+                }
+                wall = std::time::Instant::now();
                 k.tick();
             };
             let _ = k.emit("kernel.stop", Json::obj(vec![("reason", Json::s(reason))]));
