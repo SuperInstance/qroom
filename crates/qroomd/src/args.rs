@@ -309,7 +309,7 @@ pub fn parse(argv: &[String]) -> Result<Cli, String> {
                             .map_err(|_| format!("--listen must be host:port, got {v:?}"))
                     })
                     .transpose()?
-                    .unwrap_or_else(|| SocketAddr::from(([0, 0, 0, 0], 8787))),
+                    .unwrap_or_else(|| SocketAddr::from(([127, 0, 0, 1], 8787))),
                 approval,
                 shell: has("--shell"),
                 sim,
@@ -410,7 +410,7 @@ pub fn usage() -> String {
 
 usage: qroomd <command> [options]          global: --state DIR  --room http://host:port  --token BEARER
 
-  serve    run the daemon      [--listen ADDR=0.0.0.0:8787] [--approval required|off] [--shell]
+  serve    run the daemon      [--listen ADDR=127.0.0.1:8787; a LAN bind is an explicit opt-in, e.g. --listen 0.0.0.0:8787] [--approval required|off] [--shell]
                                [--sim uno-q|ventuno-q [--ram MB --storage MB]] [--model NAME=http://.../v1/chat/completions]
                                [--pairing-code 123456] [--no-mdns] [--instance NAME] [--until-stdin-close]
   probe    print the board      [--sim uno-q|ventuno-q]
@@ -487,11 +487,17 @@ mod tests {
         assert_eq!(
             (s.listen, s.approval, s.mdns),
             (
-                SocketAddr::from(([0, 0, 0, 0], 8787)),
+                SocketAddr::from(([127, 0, 0, 1], 8787)),
                 ApprovalPolicy::Required,
                 true
             )
         );
+        // A LAN bind stays available as an explicit opt-in.
+        let lan = p(&["serve", "--listen", "0.0.0.0:8787"]).unwrap();
+        let Command::Serve(lan) = lan.command else {
+            panic!()
+        };
+        assert_eq!(lan.listen, SocketAddr::from(([0, 0, 0, 0], 8787)));
         assert_eq!(
             p(&["serve", "--approval=sometimes"]).unwrap_err(),
             "--approval is required or off, not \"sometimes\""
