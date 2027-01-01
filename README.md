@@ -112,10 +112,14 @@ What the tests pin down, each by a test that fails if it breaks:
 
 ```console
 $ cargo run --release -p qroomd -- serve --sim uno-q --approval off --no-mdns
-{"room":"1317050fd836","listen":"http://0.0.0.0:8787","board":"uno-q","board_source":"sim",
+{"room":"1317050fd836","listen":"http://127.0.0.1:8787","board":"uno-q","board_source":"sim",
  "mcu_plane":"simulator","approval":"off","shell":false,"pairing_code":"284573","mdns":"off",
- "state":"state","page":"http://0.0.0.0:8787/"}
+ "state":"state","page":"http://127.0.0.1:8787/"}
 ```
+
+The daemon binds to `127.0.0.1` by default: a room on a board is for its
+LAN, but only when you say so — pass `--listen 0.0.0.0:8787` (or a LAN
+address) to serve the page to other machines.
 
 Open the page, pair with the code (shown once, where the daemon starts), press
 **stage**, **trial**, **promote**. Or from the shell:

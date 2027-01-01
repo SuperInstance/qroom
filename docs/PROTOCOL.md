@@ -20,7 +20,9 @@ this repository.
 
 ## 1. Transport
 
-Plain HTTP/1.1 on one TCP listener (`--listen`, default `0.0.0.0:8787`),
+Plain HTTP/1.1 on one TCP listener (`--listen`, default `127.0.0.1:8787`;
+the room serves the LAN only when started with an explicit bind, e.g.
+`--listen 0.0.0.0:8787`),
 written from scratch on `std::net`:
 
 | | |
@@ -553,7 +555,9 @@ qroomd <command> [options]      global: --state DIR  --room http://host:port  --
 | `whoami` | the session a token opens | a daemon |
 | `version` · `help` | | |
 
-`serve` flags: `--listen ADDR` (default `0.0.0.0:8787`), `--approval
+`serve` flags: `--listen ADDR` (default `127.0.0.1:8787`; pass `--listen
+0.0.0.0:8787` or a LAN address to opt in to serving the room from other
+machines), `--approval
 required|off` (default `required`), `--shell`, `--sim uno-q|ventuno-q
 [--ram MB --storage MB]`, `--model NAME=http://…`, `--model-token`,
 `--pairing-code 123456`, `--no-mdns`, `--instance NAME`, `--until-stdin-close`.
