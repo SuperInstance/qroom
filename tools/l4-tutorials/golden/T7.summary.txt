@@ -1,0 +1,30 @@
+schema qroom-tutorial-summary/v1
+lesson T7
+bundle t7-agent-visits
+ok true
+log VERIFIED records 19 head 3f048e687169bd5984e389a9922f8dd975e839877d3f6e93b5eef43977dcaf0b
+tape VERIFIED records 3 head 227705d00d0688310620229bcff1f7cfbb0aa17cc8f6b207520919643f7d1592
+steps 6
+step t7-s1 pass claims 2
+  claim t7-c-stage call pass :: the recorded call 2 (agent:l4-agent) app.install answered null
+  claim t7-c-tool-stage mcp_tool_exists pass :: the MCP tool list holds app_stage
+step t7-s2 pass claims 5
+  claim t7-c-count mcp_tool_count pass :: the MCP tool list holds 18 tools
+  claim t7-c-tool-trial mcp_tool_exists pass :: the MCP tool list holds app_trial
+  claim t7-c-tool-stage-row mcp_tool_exists pass :: the MCP tool list holds pipeline_stage
+  claim t7-c-tool-logs mcp_tool_exists pass :: the MCP tool list holds app_logs
+  claim t7-c-tool-pending mcp_tool_exists pass :: the MCP tool list holds approvals_pending
+step t7-s3 pass claims 2
+  claim t7-c-nogrant mcp_no_grant_tool pass :: the 18 MCP tools include no grant tool: the only approval tool is approvals_pending, which only lists
+  claim t7-c-desc mcp_tool_description pass :: the tool approvals_pending says "no tool to grant one"
+step t7-s4 pass claims 3
+  claim t7-c-ask call pass :: the recorded call 3 (agent:l4-agent) app.trial answered null (approval_required)
+  claim t7-c-ask-error call pass :: the recorded call 3 (agent:l4-agent) app.trial answered null (approval_required)
+  claim t7-c-pending call pass :: the recorded call 4 (agent:l4-agent) approval.list answered null
+step t7-s5 pass claims 3
+  claim t7-c-decide call pass :: the recorded call 5 (owner:l4-owner) approval.decide answered 200
+  claim t7-c-log-decide log_event_field pass :: events.log seq 16 data.approve = true
+  claim t7-c-log-request log_event pass :: events.log seq 15 (approval.request)
+step t7-s6 pass claims 2
+  claim t7-c-retry call pass :: the recorded call 6 (agent:l4-agent) app.trial answered null
+  claim t7-c-retry-pass call_field pass :: the recorded call 6 (agent:l4-agent) app.trial result.pass = true

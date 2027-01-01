@@ -6,22 +6,22 @@
   "tier": "replay",
   "profile": "arm-6dof",
   "sim": "arm-6dof",
-  "room": "03527ed3826f",
-  "recorded": "2027-01-01T07:23:58.258Z",
+  "room": "ce6e8fbfaa5f",
+  "recorded": "2027-01-01T07:25:10.447Z",
   "kernel": {
     "version": "0.1.0",
-    "sha": "bfd56f32522e23202b678e23f802ab134a138bd6"
+    "sha": "b6fa2d4ea2115d73662e3ffd96d51dad1d6ec98e"
   },
   "contract": {
     "kernel_version": "0.1.0",
-    "date": "2027-01-01T07:23:58.258Z",
-    "log_sha256": "5632e4f45a7519997e899d991fb069b952c01fd4316c71617fdc4cd61f46bf42",
-    "observation_sha256": "b008c32a3f57dc4c47b0f2e1f22d01da56df1d2c3a97efe014378346849298b8",
+    "date": "2027-01-01T07:25:10.447Z",
+    "log_sha256": "d04d354ce38782f7d9a3378ad6ede56a73529f97d6b18ee8f053c987485770b1",
+    "observation_sha256": "abb6138ed38b008dfd0c40dc8e328009f3203d89577375c9ef4e5038f7048a7b",
     "profile_id": "arm-6dof",
     "simulation": "SIMULATION"
   },
   "banner": {
-    "room": "03527ed3826f",
+    "room": "ce6e8fbfaa5f",
     "listen": "http://127.0.0.1:8875",
     "board": "arm-6dof",
     "board_source": "sim",
@@ -38,8 +38,8 @@
     "page": "http://127.0.0.1:8875/"
   },
   "tamper": {
-    "record_seq": 8,
-    "byte_offset": 1760,
+    "record_seq": 17,
+    "byte_offset": 4291,
     "from_char": "2",
     "to_char": "0",
     "rule": "the first digit of the record's ms field, in the body of the line"
@@ -53,11 +53,11 @@
   },
   "files": {
     "events.log": {
-      "sha256": "5632e4f45a7519997e899d991fb069b952c01fd4316c71617fdc4cd61f46bf42",
+      "sha256": "d04d354ce38782f7d9a3378ad6ede56a73529f97d6b18ee8f053c987485770b1",
       "bytes": 5717
     },
     "observations.jsonl": {
-      "sha256": "b008c32a3f57dc4c47b0f2e1f22d01da56df1d2c3a97efe014378346849298b8",
+      "sha256": "abb6138ed38b008dfd0c40dc8e328009f3203d89577375c9ef4e5038f7048a7b",
       "bytes": 10488
     },
     "calls.jsonl": {

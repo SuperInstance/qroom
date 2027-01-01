@@ -45,6 +45,27 @@ jobs:
       - name: the L3 page-context stub (with and without DOM)
         run: node tools/l3-page/browser-stub.mjs
 
+  tutorials:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: the tutorial tier carries zero npm dependencies
+        run: |
+          set -euo pipefail
+          test ! -e package.json
+          test ! -d node_modules
+          test ! -e web/sim/package.json
+          test ! -d web/sim/node_modules
+      - name: the L4 tutorial KAT (every narration claim checked against the fixtures)
+        run: node tools/l4-tutorials/kat.mjs
+      - name: the L4 tutorial page-context stub (with and without DOM)
+        run: node tools/l4-tutorials/browser-stub.mjs
+      - name: the public build stages and cannot write
+        run: node tools/l4-tutorials/public-build.mjs
+
   msrv:
     runs-on: ubuntu-latest
     steps:
@@ -92,6 +113,10 @@ jobs:
           kill $DAEMON
           # the log must fold clean after a stop, with no repair needed
           $B logs --state "$STATE" --limit 1 > /dev/null
+      - name: the LAN live tier smoke (pair -> app.trial -> 202 -> grant -> the row lands)
+        env:
+          QROOMD: ./target/release/qroomd
+        run: node tools/l4-tutorials/live-smoke.mjs
       - name: boot one zoo profile end to end (arm-6dof, live sim clock)
         env:
           STATE: /tmp/qroom-ci-zoo

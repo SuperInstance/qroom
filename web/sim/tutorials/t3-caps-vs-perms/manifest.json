@@ -6,22 +6,22 @@
   "tier": "replay",
   "profile": "uno-q",
   "sim": "uno-q",
-  "room": "1f745b31fc37",
-  "recorded": "2027-01-01T07:23:58.258Z",
+  "room": "a0d83d5c1531",
+  "recorded": "2027-01-01T07:25:10.447Z",
   "kernel": {
     "version": "0.1.0",
-    "sha": "bfd56f32522e23202b678e23f802ab134a138bd6"
+    "sha": "b6fa2d4ea2115d73662e3ffd96d51dad1d6ec98e"
   },
   "contract": {
     "kernel_version": "0.1.0",
-    "date": "2027-01-01T07:23:58.258Z",
-    "log_sha256": "93962bf0a8658aa7a1d7e0bc13d82995327c19a164ab21fba93bf376eab00d7f",
-    "observation_sha256": "714d605e923a495ad1c59bc6bfa2c520b2d0dab6535d239df23006608fd28401",
+    "date": "2027-01-01T07:25:10.447Z",
+    "log_sha256": "8fc512c0b3ce945873eac8d92d103ea33d0d1a0d1630ad2d8426a574929c2fa4",
+    "observation_sha256": "8b41e579b9c17afe0636a91ff45173bdbfbe92f727a6999ac7f72f212aa5d158",
     "profile_id": "uno-q",
     "simulation": "SIMULATION"
   },
   "banner": {
-    "room": "1f745b31fc37",
+    "room": "a0d83d5c1531",
     "listen": "http://127.0.0.1:8873",
     "board": "uno-q",
     "board_source": "sim",
@@ -47,15 +47,15 @@
   },
   "files": {
     "events.log": {
-      "sha256": "93962bf0a8658aa7a1d7e0bc13d82995327c19a164ab21fba93bf376eab00d7f",
+      "sha256": "8fc512c0b3ce945873eac8d92d103ea33d0d1a0d1630ad2d8426a574929c2fa4",
       "bytes": 4260
     },
     "observations.jsonl": {
-      "sha256": "714d605e923a495ad1c59bc6bfa2c520b2d0dab6535d239df23006608fd28401",
+      "sha256": "8b41e579b9c17afe0636a91ff45173bdbfbe92f727a6999ac7f72f212aa5d158",
       "bytes": 2645
     },
     "calls.jsonl": {
-      "sha256": "c777d82413e549d1983878098a094533f40a31b30dd1345966bcb35acd5422a3",
+      "sha256": "5c48135eb709cd16109b843e03ca6890012265ed3f5668dd45735b99095fe90a",
       "bytes": 6093
     },
     "profile.json": {

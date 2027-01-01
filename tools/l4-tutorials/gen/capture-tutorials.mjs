@@ -111,7 +111,7 @@ const ROOMS = [
     profile: "arm-6dof",
     port: 8875,
     pairingCode: "93105",
-    tamperSeq: 8,
+    tamperStage: 4,
     steps: [
       { as: "owner", action: "pipeline.stage", args: { stage: "home", note: "home pose", ops: [{ pin: "J0", duty: 0 }, { pin: "J1", duty: 128 }] } },
       { as: "owner", action: "pipeline.stage", args: { stage: "approach", note: "reach toward the pick spot", ops: [{ pin: "J2", duty: 60 }] } },
@@ -271,17 +271,21 @@ function mcpSession(port, token) {
    it with the same rule (web/sim/qroom-tutorials.js) and the KAT checks that
    the two agree. The LIVE log is never touched: this is a number in a JSON
    file, and the page flips a byte in an in-memory COPY. */
-function computeTamper(logBytes, targetSeq) {
+function computeTamper(logBytes, targetStageIndex) {
   const text = logBytes.toString("utf8");
   let offset = 0;
   let lineNo = 0;
+  let stageNo = 0;
   for (const raw of text.split("\n")) {
     if (raw === "") { offset += 1; continue; }
     lineNo += 1;
     const body = raw.slice(0, raw.lastIndexOf(" "));
     let ev = null;
     try { ev = JSON.parse(body); } catch (e) { ev = null; }
-    if (ev && ev.seq === targetSeq) {
+    if (ev && ev.kind === "pipeline.stage") {
+      stageNo += 1;
+      if (stageNo !== targetStageIndex) { offset += Buffer.byteLength(raw, "utf8") + 1; continue; }
+      const targetSeq = ev.seq;
       /* flip the first digit of the record's "ms" field: it stays a digit, so
          the reader can SEE the change in the text of the line. */
       const at = body.indexOf('"ms":');
@@ -301,7 +305,7 @@ function computeTamper(logBytes, targetSeq) {
     }
     offset += Buffer.byteLength(raw, "utf8") + 1;
   }
-  throw new Error("no record with seq " + targetSeq + " in the recorded log");
+  throw new Error("no pipeline.stage event number " + targetStageIndex + " in the recorded log");
 }
 
 /* ------------------------------------------------------------------ main */
@@ -514,8 +518,8 @@ for (const room of ROOMS) {
     /* T5's tamper target: computed from the recorded bytes, named in the
        manifest. The page flips a byte in an in-memory COPY of the log. */
     let tamper = null;
-    if (room.tamperSeq) {
-      tamper = computeTamper(readFileSync(join(outDir, "events.log")), room.tamperSeq);
+    if (room.tamperStage) {
+      tamper = computeTamper(readFileSync(join(outDir, "events.log")), room.tamperStage);
     }
 
     const manifest = {

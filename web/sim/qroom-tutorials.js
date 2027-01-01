@@ -897,6 +897,9 @@
       ctx.tamperedEvents = ctx.tamperedWalk ? ctx.tamperedWalk.events : [];
       /* the page draws ONLY what the tampered copy still proves */
       ctx.keptRows = QroomSim.deriveStageRows(ctx.tamperedEvents);
+      /* the same annotation the L3 sheet uses, so the kept rows carry their
+         refusal column like every other row */
+      QroomSim.annotateRefusals(ctx.keptRows, ctx.calls);
       model.keptRows = ctx.keptRows;
       model.tamperedWalk = ctx.tamperedWalk;
     }
@@ -1659,7 +1662,9 @@
       var holder = el(doc, 'div', 'boundary');
       extra.appendChild(holder);
       model.boundary = drawTrustBoundary(doc, holder, model);
-      renderKeptRows(doc, extra, model);
+      var keptBox = el(doc, 'div', 'kept-rows');
+      extra.appendChild(keptBox);
+      renderKeptRows(doc, keptBox, model);
     } else if (lesson.id === 'T6' || lesson.id === 'T7') {
       extra.appendChild(el(doc, 'h2', null, 'The approval'));
       renderApproval(doc, extra, model, lesson);
@@ -1823,6 +1828,17 @@
     getPath: getPath,
     matchValue: matchValue,
     toBytes: toBytes,
-    decodeText: decodeText
+    decodeText: decodeText,
+    plain: plain,
+    render: render,
+    renderTutorialBanner: renderTutorialBanner,
+    renderSteps: renderSteps,
+    renderRail: renderRail,
+    renderLessonHead: renderLessonHead,
+    drawTrustBoundary: drawTrustBoundary,
+    renderKeptRows: renderKeptRows,
+    renderApproval: renderApproval,
+    loadBundle: loadBundle,
+    boot: boot
   };
 });
