@@ -1599,3 +1599,52 @@ fn receipts_map_to_http_and_wire() {
     );
     let _ = std::fs::remove_dir_all(&r.dir);
 }
+
+/// Witnessed red on a live `qroomd serve` (Thor, 2026-12-31): the kernel
+/// thread ticks the watchdog against `bridge.info().tick`, but the
+/// simulator only advances its heartbeat when something calls
+/// `Bridge::advance`, and nothing does while the room is idle. About
+/// `watchdog_ms` after a promotion the watchdog rolls the freshly promoted
+/// app back with `heartbeat silent` even though nothing faulted. Every
+/// existing watchdog test drives a `ManualClock` and calls `tick()` by hand,
+/// so the `spawn()` + `SystemClock` path that `serve` actually runs has no
+/// coverage of the idle loop. This test pins the behaviour serve must have
+/// — a promoted app that never faults stays active — and fails until the
+/// simulation time source is decided (production checklist).
+#[test]
+fn a_promoted_app_stays_active_while_the_room_is_idle() {
+    let dir = state_dir("idle-heartbeat");
+    let mut cfg = config(&dir, ApprovalPolicy::Off);
+    cfg.pairing_code = Some(CODE.into());
+    let h = qroom_forge::kernel::spawn(cfg, Box::new(SimBridge::new(&board()))).unwrap();
+    let (p, _) = h.pair(CODE, Role::Owner, "casey", None).unwrap();
+    let o = p.session.id;
+    let mut args = Json::obj(vec![("manifest", manifest("9.9.9", 2_000))]);
+    args.set_in_place("sketch", button_led());
+    let r = h.call("app.install", args, Some(o));
+    assert!(r.ok, "install: {r:?}");
+    let r = h.call("app.trial", Json::Null, Some(o));
+    assert!(r.ok && r.result.bool("pass") == Some(true), "trial: {r:?}");
+    let r = h.call("app.promote", Json::Null, Some(o));
+    assert!(r.ok, "promote: {r:?}");
+    // Idle: no HIL, no fault, no new calls. Well past watchdog_ms (2 s), the
+    // kernel thread has ticked on the real clock ~16 times.
+    std::thread::sleep(std::time::Duration::from_millis(5_000));
+    let apps = h
+        .snapshot()
+        .unwrap()
+        .get("apps")
+        .cloned()
+        .unwrap_or(Json::Null);
+    let active = apps
+        .get("active")
+        .and_then(|a| a.str("app"))
+        .unwrap_or("nothing")
+        .to_string();
+    let _ = h.shutdown();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        active, "blink",
+        "the promoted app must survive an idle room: a simulated heartbeat that never advances is not a fault"
+    );
+}
