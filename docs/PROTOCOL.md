@@ -358,8 +358,13 @@ with `body = {"seq":n,"ms":<monotonic>,"t":"<ISO-8601>","kind":"…","actor":"�
 and
 
 ```
-hash_n = sha256(hash_{n-1} ‖ "qroom-event-v1" ‖ body_n)      hash_0 = 32 zero bytes
+hash_n = sha256(hash_{n-1} ‖ 0x00 ‖ "qroom-event-v1" ‖ 0x00 ‖ body_n ‖ 0x00)   hash_0 = 32 zero bytes
 ```
+
+(`sha256_parts` writes a single `0x00` after every part, so no two different
+part lists can hash alike — see `crates/qroom-core/src/codec.rs`. An
+independent verifier must include those separators; a 2026-12-31 audit
+recomputed a live chain byte-for-byte with this formula.)
 
 So a changed, removed or reordered line breaks every later line. Each event is
 `fsync`ed before its call returns. On open the log is verified line by line;
