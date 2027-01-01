@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "QRoom room kernel — typed bridge to the MCU, the sketch compiler, and the simulated STM32"
+readme = "README.md"
 
 [dependencies]
 qroom-core.workspace = true

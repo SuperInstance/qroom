@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "QRoom — the resident room kernel for Arduino UNO Q and VENTUNO Q (daemon, CLI, LAN page)"
+readme = "README.md"
 
 [dependencies]
 qroom-core.workspace = true

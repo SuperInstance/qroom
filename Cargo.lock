@@ -4,11 +4,11 @@ version = 3
 
 [[package]]
 name = "qroom-core"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "qroom-forge"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "qroom-core",
  "qroom-hal",
@@ -16,14 +16,14 @@ dependencies = [
 
 [[package]]
 name = "qroom-hal"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "qroom-core",
 ]
 
 [[package]]
 name = "qroom-mcp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "qroom-core",
  "qroom-forge",
@@ -33,7 +33,7 @@ dependencies = [
 
 [[package]]
 name = "qroom-net"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "qroom-core",
  "qroom-forge",
@@ -42,7 +42,7 @@ dependencies = [
 
 [[package]]
 name = "qroomd"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "qroom-core",
  "qroom-forge",
