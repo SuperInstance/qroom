@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QRoom</title>
+<style>
+  :root { --bg: #0e1116; --panel: #161b22; --line: #262d38; --fg: #d7dde6; --dim: #8792a3; --acc: #7aa2f7; --ok: #9ece6a; --warn: #e0af68; --bad: #f7768e; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: baseline; padding: .9rem 1.25rem; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 1.15rem; margin: 0; letter-spacing: .06em; }
+  header h1 small { color: var(--acc); }
+  .chip { display: inline-block; padding: .1rem .55rem; border-radius: 999px; border: 1px solid var(--line); font: 12px var(--mono); color: var(--dim); }
+  .chip.ok { color: var(--ok); border-color: var(--ok); }
+  .chip.warn { color: var(--warn); border-color: var(--warn); }
+  .chip.bad { color: var(--bad); border-color: var(--bad); }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; padding: 1rem 1.25rem; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: .9rem 1rem; min-width: 0; }
+  section h2 { margin: 0 0 .6rem; font-size: .85rem; text-transform: uppercase; letter-spacing: .12em; color: var(--dim); }
+  label { display: block; font-size: .8rem; color: var(--dim); margin: .45rem 0 .15rem; }
+  input, select, textarea, button { font: 13px var(--mono); background: #0f1318; color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: .35rem .5rem; }
+  textarea { width: 100%; min-height: 6.5rem; resize: vertical; }
+  input[type=text], input[type=number], select { width: 100%; }
+  button { cursor: pointer; padding: .35rem .75rem; }
+  button:hover { border-color: var(--acc); }
+  button { white-space: nowrap; }
+  button.danger { color: var(--warn); border-color: var(--warn); }
+  button.grant { color: var(--ok); border-color: var(--ok); }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; margin-bottom: .6rem; }
+  .row > div { flex: 1 1 7rem; }
+  table { width: 100%; border-collapse: collapse; font: 12.5px var(--mono); }
+  th, td { text-align: left; padding: .3rem .35rem; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+  th { color: var(--dim); font-weight: 500; }
+  td.wide { white-space: normal; }
+  .state-active { color: var(--ok); } .state-staged { color: var(--acc); } .state-previous { color: var(--warn); }
+  pre { margin: 0; padding: .6rem; background: #0b0e13; border: 1px solid var(--line); border-radius: 6px; max-height: 18rem; overflow: auto; font: 12px var(--mono); white-space: pre-wrap; word-break: break-all; }
+  #events div { padding: .12rem 0; border-bottom: 1px dashed #1c2230; overflow-wrap: anywhere; white-space: normal; }
+  #events { overflow-wrap: anywhere; }
+  #events .k { color: var(--acc); } #events .a { color: var(--dim); } #events .d { color: var(--dim); }
+  .muted { color: var(--dim); font-size: .8rem; }
+  #status { font: 12px var(--mono); margin-top: .5rem; white-space: pre-wrap; }
+  #status.bad { color: var(--bad); } #status.ok { color: var(--ok); }
+  .cards { display: flex; gap: 1rem; flex-wrap: wrap; font: 12.5px var(--mono); }
+  .cards div span { display: block; color: var(--dim); font-size: .75rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1><small>q</small>room</h1>
+  <span class="chip" id="room">not connected</span>
+  <span class="chip" id="board">—</span>
+  <span class="chip" id="mcu">—</span>
+  <span class="chip" id="band">—</span>
+  <span class="chip" id="log">—</span>
+  <span class="muted" id="sessions"></span>
+</header>
+<main>
+  <section>
+    <h2>Session</h2>
+    <div id="paired" hidden>
+      <p class="muted">Paired as <b id="who"></b>. <button id="forget">forget token</button></p>
+    </div>
+    <div id="pairing">
+      <p class="muted">Pair with the code shown where the daemon started. An <b>owner</b> approves dangerous actions; a <b>client</b> only operates; an <b>agent</b> may stage and promote but waits for the owner.</p>
+      <div class="row">
+        <div><label for="code">pairing code</label><input id="code" type="text" inputmode="numeric" maxlength="6" placeholder="6 digits"></div>
+        <div><label for="role">role</label><select id="role"><option value="client">client</option><option value="agent">agent</option><option value="owner">owner</option></select></div>
+        <div><label for="name">name</label><input id="name" type="text" value="page" maxlength="32"></div>
+        <div><button id="pair">pair</button></div>
+      </div>
+    </div>
+    <div id="status"></div>
+  </section>
+  <section>
+    <h2>Room</h2>
+    <div class="cards">
+      <div><span>active</span><b id="active">—</b></div>
+      <div><span>staged</span><b id="staged">—</b></div>
+      <div><span>fallback</span><b id="previous">—</b></div>
+      <div><span>temperature</span><b id="temp">—</b></div>
+      <div><span>uptime</span><b id="uptime">—</b></div>
+    </div>
+    <h2 style="margin-top:.9rem">Actions</h2>
+    <div class="row">
+      <div style="flex: 3 1 16rem"><label for="action">action</label><select id="action"></select></div>
+      <div style="flex: 2 1 12rem"><label for="args">arguments (JSON)</label><input id="args" type="text" value="{}"></div>
+      <div><button id="call">call</button></div>
+    </div>
+    <label for="out">receipt</label>
+    <pre id="out">—</pre>
+  </section>
+  <section>
+    <h2>Apps</h2>
+    <table id="apps"><thead><tr><th>app</th><th>version</th><th>state</th><th>slot</th><th></th></tr></thead><tbody></tbody></table>
+    <div class="row" style="margin-top:.6rem">
+      <div><button id="trial">trial staged</button></div>
+      <div><button id="promote">promote</button></div>
+      <div><button id="rollback" class="danger">rollback / stop</button></div>
+    </div>
+    <label for="manifest">manifest (with the operator's acceptance tests)</label>
+    <textarea id="manifest" spellcheck="false"></textarea>
+    <label for="sketch">sketch (the RTOS rule table)</label>
+    <textarea id="sketch" spellcheck="false"></textarea>
+    <div class="row"><div><button id="install">stage (install to the stage slot)</button></div></div>
+    <h2>Last trial</h2><pre id="trial_report">—</pre>
+  </section>
+  <section>
+    <h2>Approvals</h2>
+    <p class="muted">Dangerous actions wait here for an owner. A grant covers exactly one call.</p>
+    <table id="approvals"><thead><tr><th>#</th><th>action</th><th>requester</th><th></th></tr></thead><tbody></tbody></table>
+  </section>
+  <section>
+    <h2>Events</h2>
+    <p class="muted">The log, live: every mutation, in order, as the kernel wrote it.</p>
+    <div id="events"></div>
+  </section>
+</main>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const LS = "qroom.token";
+  let token = localStorage.getItem(LS) || "";
+  let sid = null, snap = null, ws = null, backoff = 500;
+
+  const status = (text, cls) => { const s = $("status"); s.textContent = text; s.className = cls || ""; };
+  const chip = (id, text, cls) => { const e = $(id); e.textContent = text; e.className = "chip" + (cls ? " " + cls : ""); };
+  const json = (v) => JSON.stringify(v, null, 2);
+
+  async function api(method, path, body, auth) {
+    const headers = {};
+    if (auth && token) headers["Authorization"] = "Bearer " + token;
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const r = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const text = await r.text();
+    let j = null; try { j = JSON.parse(text); } catch (e) { j = { code: "bad_response", message: text.slice(0, 200) }; }
+    if (r.status === 401) { forget(); throw new Error(j.message || "not paired"); }
+    return { status: r.status, body: j };
+  }
+
+  function remember(t) { token = t; sid = null; localStorage.setItem(LS, t); $("pairing").hidden = true; $("paired").hidden = false; connect(); }
+  function forget() { token = ""; sid = null; localStorage.removeItem(LS); $("pairing").hidden = false; $("paired").hidden = true; $("who").textContent = ""; if (ws) { try { ws.close(); } catch (e) {} ws = null; } }
+  $("forget").onclick = async () => { try { await api("DELETE", "/session", undefined, true); } catch (e) {} forget(); status("session closed"); };
+
+  $("pair").onclick = async () => {
+    const code = $("code").value.trim();
+    try {
+      const r = await api("POST", "/session", { code, role: $("role").value, name: $("name").value.trim() || "page" });
+      if (r.status !== 201) { status("refused: " + (r.body.code || r.status) + " — " + (r.body.message || ""), "bad"); return; }
+      remember(r.body.token);
+      status("paired as " + r.body.session.role + "#" + r.body.session.id + " (" + r.body.session.perms.join(", ") + ")", "ok");
+    } catch (e) { status(String(e), "bad"); }
+  };
+
+  async function call(action, args) {
+    const r = await api("POST", "/rpc", { action, args: args === undefined ? null : args }, true);
+    $("out").textContent = json(r.body);
+    return r;
+  }
+
+  function render(s) {
+    snap = s;
+    chip("room", "room " + s.room); chip("board", s.board.model + " (" + s.board.source + ")");
+    const st = s.mcu.state; chip("mcu", "mcu " + st + (s.mcu.active ? " " + s.mcu.active : ""), st === "running" ? "ok" : "bad");
+    const v = s.vitality; chip("band", v.band + " → " + v.directive, v.band === "nominal" ? "ok" : v.band === "warm" ? "" : v.band === "hot" ? "warn" : "bad");
+    chip("log", s.log.events + " events" + (s.log.verified ? " ✓" : " !"), s.log.verified ? "ok" : "bad");
+    $("sessions").textContent = s.sessions + " session(s), " + s.subscribers + " page(s)";
+    const apps = s.apps;
+    const show = (d) => d ? d.app + " " + d.version + " @ " + d.slot : "—";
+    $("active").textContent = show(apps.active); $("staged").textContent = show(apps.staged); $("previous").textContent = show(apps.previous);
+    $("temp").textContent = v.sample ? v.sample.temp_c.toFixed(1) + " °C" : "—";
+    $("uptime").textContent = Math.round(s.uptime_ms / 1000) + " s";
+    if (sid) { const sel = $("action"); if (!sel.options.length) for (const a of s.actions) { const o = document.createElement("option"); o.value = a.name; o.textContent = a.name + (a.dangerous ? " ⚠" : "") + " · " + a.perm; sel.appendChild(o); } }
+    const tb = $("apps").querySelector("tbody"); tb.textContent = "";
+    for (const a of apps.apps) {
+      const tr = document.createElement("tr");
+      for (const [text, cls] of [[a.app, ""], [a.version, ""], [a.state, "state-" + a.state], [(a.digest || "").slice(0, 12), ""]]) { const td = document.createElement("td"); td.textContent = text; td.className = cls; tr.appendChild(td); }
+      tb.appendChild(tr);
+    }
+    $("trial").disabled = !apps.staged; $("promote").disabled = !apps.staged; $("rollback").disabled = !apps.active;
+    $("trial").title = apps.staged ? "Run the operator's tests on the staged build" : "nothing is staged";
+    $("promote").title = apps.staged ? "Promote the build that passed its trial" : "nothing is staged";
+    $("rollback").title = apps.active ? "Fall back to the previous app, or stop this one" : "nothing is running";
+    $("trial_report").textContent = apps.last_trial ? json(apps.last_trial) : "—";
+    const ap = $("approvals").querySelector("tbody"); ap.textContent = "";
+    for (const a of s.approvals) {
+      const tr = document.createElement("tr");
+      for (const t of ["#" + a.id, a.action, a.requester]) { const td = document.createElement("td"); td.textContent = t; tr.appendChild(td); }
+      const td = document.createElement("td");
+      if (a.decided) {
+        // A grant covers exactly one call: until it is used or expires it is spent, not on offer.
+        td.textContent = a.decided.approve ? "granted by #" + a.decided.by + " — waiting for the call" : "declined by #" + a.decided.by;
+        td.className = a.decided.approve ? "state-active" : "state-previous";
+      } else {
+        const g = document.createElement("button"); g.textContent = "grant"; g.className = "grant"; g.onclick = () => decide(a.id, true);
+        const d = document.createElement("button"); d.textContent = "decline"; d.className = "danger"; d.onclick = () => decide(a.id, false);
+        td.append(g, " ", d);
+      }
+      tr.appendChild(td); ap.appendChild(tr);
+    }
+  }
+
+  async function decide(id, ok) {
+    try { const r = await api("POST", "/approvals/" + id, { approve: ok }, true); status((ok ? "granted " : "declined ") + "#" + id + (r.status === 200 ? "" : " — " + (r.body.message || r.status)), r.status === 200 ? "ok" : "bad"); } catch (e) { status(String(e), "bad"); }
+  }
+
+  function event(ev) {
+    const box = $("events");
+    const d = document.createElement("div");
+    const k = document.createElement("span"); k.className = "k"; k.textContent = ev.seq + " " + ev.kind + " ";
+    const a = document.createElement("span"); a.className = "a"; a.textContent = ev.actor + " ";
+    const x = document.createElement("span"); x.className = "d"; x.textContent = JSON.stringify(ev.data).slice(0, 160);
+    d.append(k, a, x);
+    box.prepend(d);
+    while (box.childNodes.length > 200) box.removeChild(box.lastChild);
+  }
+
+  // The page never keeps state of its own: after events, it reads the room again.
+  let refreshTimer = null;
+  function refreshSoon() {
+    if (refreshTimer) return;
+    refreshTimer = setTimeout(() => {
+      refreshTimer = null;
+      api("GET", "/room", undefined, true).then((r) => { if (r.status === 200) render(r.body); }).catch(() => {});
+    }, 150);
+  }
+
+  function connect() {
+    if (!token) return;
+    if (ws) { try { ws.close(); } catch (e) {} }
+    ws = new WebSocket("/room/ws?token=" + encodeURIComponent(token), "qroom-v1");
+    ws.onmessage = (m) => {
+      const j = JSON.parse(m.data);
+      if (j && j.room) { render(j); return; }            // the snapshot
+      if (j && j.seq !== undefined && j.kind) { event(j); refreshSoon(); return; }  // an event: show it, then re-read the room
+      $("out").textContent = json(j);                     // a receipt to a websocket call
+    };
+    ws.onopen = () => {
+      backoff = 500; status("live", "ok"); sid = true;
+      api("POST", "/rpc", { action: "session.whoami", args: null }, true).then((r) => { if (r.body.ok) $("who").textContent = r.body.result.name + " (" + r.body.result.role + ")"; }).catch(() => {});
+    };
+    ws.onclose = (e) => {
+      if (!token) return;
+      // Reconnect only while the token still opens the room; a dead token is forgotten.
+      const wait = e.code === 1000 ? 500 : backoff;
+      backoff = Math.min(backoff * 2, 8000);
+      status("connection lost (" + e.code + "); reconnecting");
+      setTimeout(() => api("GET", "/room", undefined, true).catch(() => {}).then(() => { if (token) connect(); }), wait);
+    };
+    ws.onerror = () => { try { ws.close(); } catch (e) {} };
+  }
+
+  $("call").onclick = async () => {
+    try { let args; try { args = JSON.parse($("args").value || "null"); } catch (e) { status("arguments are not JSON", "bad"); return; }
+      const r = await call($("action").value, args);
+      if (r.status === 202) status("waiting for the owner to approve #" + r.body.approval_required, "warn");
+      else if (!r.body.ok) status("refused: " + r.body.code + " — " + r.body.message, "bad"); else status("ok", "ok");
+    } catch (e) { status(String(e), "bad"); }
+  };
+  const simple = (path, label) => async () => { try { const r = await api("POST", path, undefined, true); $("out").textContent = json(r.body); status(r.status === 202 ? "waiting for the owner to approve #" + r.body.approval_required : (r.body.ok ? label + ": ok" : "refused: " + r.body.code + " — " + r.body.message), r.body.ok ? "ok" : r.status === 202 ? "warn" : "bad"); } catch (e) { status(String(e), "bad"); } };
+  $("trial").onclick = simple("/apps/trial", "trial"); $("promote").onclick = simple("/apps/promote", "promote"); $("rollback").onclick = simple("/apps/rollback", "rollback");
+  $("install").onclick = async () => {
+    try {
+      // app.install takes {manifest, sketch}: the manifest is one argument, not the body.
+      const body = { manifest: JSON.parse($("manifest").value), sketch: JSON.parse($("sketch").value) };
+      const r = await api("POST", "/apps", body, true);
+      $("out").textContent = json(r.body);
+      status(r.body.ok ? "staged: " + r.body.result.app + " " + r.body.result.version : "refused: " + r.body.code + " — " + r.body.message, r.body.ok ? "ok" : "bad");
+    } catch (e) { status(String(e), "bad"); }
+  };
+
+  $("manifest").value = JSON.stringify({ app: "blink", version: "0.1.0", title: "Blink", components: ["mcu"], needs: ["rtos_sketch", "gpio_read", "gpio_write"], flash_kb: 4, ram_mb: 0, storage_mb: 1,
+    health: { settle_ms: 100, heartbeat_ms: 500, watchdog_ms: 5000, tests: [{ name: "button", steps: [{ set: { pin: "D2", level: "high" } }, { expect: { pin: "LED", level: "high", within_ms: 300 } }] }] } }, null, 2);
+  $("sketch").value = JSON.stringify({ name: "button-led", tick_ms: 20, inputs: [{ name: "btn", digital: { pin: "D2" } }],
+    rules: [{ id: "on", when: { input: "btn", op: "==", value: 1 }, then: [{ set: { pin: "LED", level: "high" } }], else: [{ set: { pin: "LED", level: "low" } }] }] }, null, 2);
+
+  (async () => {
+    try { const r = await fetch("/health"); const h = await r.json(); chip("room", "room " + h.room); chip("mcu", "mcu " + h.mcu, h.mcu === "running" ? "ok" : "bad"); chip("board", h.model); } catch (e) { status("the daemon is not answering", "bad"); }
+    if (token) { $("pairing").hidden = true; $("paired").hidden = false; connect(); }
+  })();
+})();
+</script>
+</body>
+</html>

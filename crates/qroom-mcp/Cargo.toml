@@ -1,0 +1,16 @@
+[package]
+name = "qroom-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "QRoom room kernel — the MCP surface: the room's actions as tools for a model that lives elsewhere"
+
+[dependencies]
+qroom-core.workspace = true
+qroom-net.workspace = true
+
+[dev-dependencies]
+qroom-forge.workspace = true
+qroom-hal.workspace = true

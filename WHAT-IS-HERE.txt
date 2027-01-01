@@ -1,0 +1,17 @@
+qroom 0.1.0 — what is in this archive
+
+  The source of commit c32f438 on main (README.md, docs/CHARTER.md,
+  docs/PROTOCOL.md, six crates, examples), plus
+
+    bin/qroomd-x86_64-linux   the release daemon for x86_64 Linux, built
+                               from the same commit (glibc). Try it on a PC:
+                               ./qroomd-x86_64-linux serve --sim uno-q --approval off
+
+  The boards are aarch64. Every crate compiles for aarch64-unknown-linux-gnu;
+  the link was not verified here (no aarch64 toolchain). On the board:
+    cargo build --release -p qroomd
+  Nothing in 0.1 talks to a real MCU: the MCU plane is a simulator and the
+  daemon says so in its banner.
+
+  Measured: 122 tests / 14 suites, 0 external crates, 0 unsafe, clippy silent.
+  Not measured: real boards, a live model, mDNS across machines.

@@ -1,0 +1,29 @@
+# qroomd under systemd, as strictly as it can run today.
+#
+# The state directory is StateDirectory=qroom -> /var/lib/qroom.
+# `--sim` below is what runs today; when the arduino-router bridge lands,
+# replace it with the real bridge flag. Nothing here is a sandbox for
+# --shell: enabling shell.exec means you want DynamicUser, ProtectSystem
+# and PrivateTmp exactly as written, and still only a boundary by convention.
+
+[Unit]
+Description=QRoom room kernel
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/qroomd serve --sim uno-q --approval required --no-mdns
+Restart=on-failure
+RestartSec=2
+StateDirectory=qroom
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+StandardInput=null
+StandardOutput=journal
+
+[Install]
+WantedBy=multi-user.target

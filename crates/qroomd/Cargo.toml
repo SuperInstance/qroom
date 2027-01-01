@@ -1,0 +1,19 @@
+[package]
+name = "qroomd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "QRoom — the resident room kernel for Arduino UNO Q and VENTUNO Q (daemon, CLI, LAN page)"
+
+[dependencies]
+qroom-core.workspace = true
+qroom-hal.workspace = true
+qroom-net.workspace = true
+qroom-forge.workspace = true
+qroom-mcp.workspace = true
+
+[[bin]]
+name = "qroomd"
+path = "src/main.rs"

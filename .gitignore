@@ -1,0 +1,7 @@
+/target
+*.zip
+*.bundle
+
+# a crashed test binary drops its core into its package directory
+core
+core.[0-9]*

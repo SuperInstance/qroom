@@ -1,0 +1,196 @@
+# QRoom
+
+**The resident room kernel for Arduino UNO Q and VENTUNO Q.**
+
+Linux stays on the MPU. Zephyr stays on the MCU. `qroomd` is a user-space
+kernel that owns the *contract* between them and everyone who shows up:
+what the board can do, who may do what, how an app gets onto the MCU and
+proves itself on real pins, and the one record of everything that happened.
+The LAN page is a view. An agent is a client with the same contract as the
+page and the CLI — nothing more.
+
+> A board is not a cloud endpoint. It is a *room* that happens to have hardware
+> in it: a resident kernel, a door (the page), and guests (people, agents)
+> who introduce themselves, are told the rules, and are asked before they
+> touch anything dangerous.
+
+This is 0.1: the kernel, its contract and the LAN surface are built and
+measured on a simulated board. The real `arduino-router` bridge is the first
+task of the hardware phase; see [Status](#status) for exactly what is and is
+not measured.
+
+![The LAN page, paired as owner, with an agent's call waiting for approval](docs/page.png)
+
+## Why "QRoom", and not "QOS"
+
+- The boards are **UNO Q** and **VENTUNO Q**. `QRoom` names the hardware in its
+  first syllable and the abstraction in its second — a *room* with a resident
+  kernel — and reads naturally as "a Q room".
+- `QOS` was the other candidate and was set aside: it collides with the term
+  of art for network *quality of service* — a word this kernel's own domain
+  uses for vitality and deadlines — and it overclaims the one thing the design
+  forbids, replacing the operating system. A daemon named QOS on a Linux board
+  invites exactly the wrong question.
+- GitHub has ~50 tiny repositories named `qroom` (most QR-code themed). The
+  repository description therefore starts with the boards' names.
+
+## The contract
+
+1. **Linux stays.** Nothing here is an OS. `qroomd` is one process with one
+   state directory and one log, stoppable with a signal.
+2. **The log is the state.** Every mutation is an event appended first and
+   applied second, hash-chained, synced before the call returns. The same
+   fold replays it at start, so two kernels fed the same log are the same
+   room. A torn tail is cut off and *reported*; a tampered line stops replay
+   there, and nothing after it is trusted.
+3. **The page is a view.** Pages, the CLI, an agent and an MCP server all call
+   the same actions and all read the same log; none of them owns state.
+4. **An app cannot claim what the board lacks.** Caps (what the board has) and
+   perms (what a session may do) are separate. A manifest is fitted to the
+   board and its sketch is compiled against it *before* anything reaches the
+   MCU, and refused by name (`does_not_fit`, `needs_missing`, `sketch_invalid`).
+5. **Nothing is promoted without a passing trial of that exact build.**
+   `app.install` writes the stage slot and never runs it. `app.trial` boots the
+   candidate and runs *the operator's* tests on real I/O. `app.promote` needs a
+   passing report whose digest equals the staged build. A watchdog rolls back
+   to the previous app when the sketch faults or goes silent, so a bad app can
+   inconvenience a board but never brick it.
+6. **Dangerous actions wait for the owner.** `app.trial`, `app.promote`,
+   `app.rollback` and `shell.exec` are refused for non-owners until the owner
+   grants them — one grant covers exactly one call with exactly those arguments.
+   The forge (the unattended loop) refuses to run while approvals are required.
+
+## What was measured
+
+All of this was run in this repository on 2027-01-01, on x86_64 Linux. Nothing
+in this table is projected from a design.
+
+| Measure | Result |
+| --- | --- |
+| Tests | **122 passed, 0 failed** in 14 suites (`cargo test --workspace`) |
+| Lint | `cargo clippy --workspace --all-targets` is silent; `cargo fmt --check` clean |
+| Dependencies | **0 external crates** — `std` only (`cargo tree` lists the six `qroom-*` crates and nothing else) |
+| `unsafe` | **0 blocks**; every crate and the binary carry `#![forbid(unsafe_code)]` |
+| Size | ~17,600 lines of crate code, ~2,900 lines of integration tests, a 286-line page |
+| Release binary | 1,285,344 bytes, x86_64, stripped, dynamically linked to glibc and `libgcc_s` only (`ldd`) |
+| LAN page | rendered in headless Chrome at 1280×900 and 390×844: paired, staged, trialled, promoted, granted an approval, **0 console errors, 0 px horizontal overflow** |
+| Cross target | every crate **compiles** for `aarch64-unknown-linux-gnu`; linking is not verified (no aarch64 toolchain here) |
+| Thor aarch64 | Native clean rebuild on Jetson AGX Thor: **123 passed, 0 failed** in 14 suites; clippy `-D warnings` silent; `cargo fmt --check` clean. Release `qroomd` is an aarch64 binary. See [docs/THOR.md](docs/THOR.md). |
+| Live UNO Q probe | `qroomd probe` on serial `577674802` reported `model=uno-q`, Debian 13, RAM 3669 MB, storage 29820 MB. MCU plane remains the simulator. |
+| End to end | `qroomd serve` → page → stage → trial → promote; `qroomd … mcp` over stdio against the running daemon; `qroomd … forge` through a canned OpenAI-compatible model server |
+
+What the tests pin down, each by a test that fails if it breaks:
+
+- a page and a CLI see the same room and the same event stream;
+- sessions get exactly the permissions they asked for, never above their role;
+- an over-claim is refused before the MCU is touched;
+- a promotion needs a passing trial *of that digest* (`trial_stale`,
+  `no_trial`, `trial_failed` each have a case);
+- a build that passes its trial and then halts the MCU is rolled back to the
+  previous app, and the bad build is evicted (`watchdog: …`);
+- state survives a restart: same room, same chain, same app, same sessions;
+- a torn log is repaired and reported, a tampered one is not trusted;
+- the forge spends zero model calls on refused work, feeds diagnostics back
+  to the model, and stamps the operator's tests into the manifest, never the
+  model's;
+- HTTP edge cases by the book: `413`, `501`, `400`, keep-alive, `HEAD`;
+  WebSocket masking, fragmentation, UTF-8, size limits, close codes;
+- mDNS wire format round-trips, compression pointers are followed and loops
+  refused;
+- hostile input: a parser that refuses a million nested brackets on a 64 KiB
+  stack; a daemon sent 2 MB bodies and quarter-million-deep documents answers
+  `413`/`400` and keeps serving (`/health` and a verified `log.head` after).
+
+
+## What was *not* measured
+
+- **The real boards.** The MCU plane is a simulator in 0.1: `serve --sim uno-q`
+  fits apps to the simulated board and runs them on a simulated MCU (mode
+  conflicts halt it, the watchdog rolls back). `serve` without `--sim` probes
+  the board for its *profile* but the MCU is still simulated, and the daemon
+  says so on stderr. Thor has since read one live UNO Q device tree
+  (`Arduino SA,Imola` / `qcom,qrb2210`). That is a Linux identity fact, not an
+  MCU trial. See [docs/THOR.md](docs/THOR.md) and [docs/INTEGRATION.md](docs/INTEGRATION.md).
+- **A real model.** The forge was exercised against a canned
+  OpenAI-compatible server. `HttpModel` speaks to `llama.cpp`/vLLM-shaped
+  endpoints over plain HTTP; no live model was run.
+- **mDNS on a real LAN.** The codec is tested; announcements and discovery
+  were not observed across machines (the sandbox does not route multicast).
+- **The aarch64 link** (see the table). `apt install gcc-aarch64-linux-gnu` on
+  a Debian host should be enough: the Rust code already builds for the target.
+- **Timings on hardware** for trials, the watchdog and `shell.exec` deadlines.
+
+## Quick start (simulated board)
+
+```console
+$ cargo run --release -p qroomd -- serve --sim uno-q --approval off --no-mdns
+{"room":"1317050fd836","listen":"http://0.0.0.0:8787","board":"uno-q","board_source":"sim",
+ "mcu_plane":"simulator","approval":"off","shell":false,"pairing_code":"284573","mdns":"off",
+ "state":"state","page":"http://0.0.0.0:8787/"}
+```
+
+Open the page, pair with the code (shown once, where the daemon starts), press
+**stage**, **trial**, **promote**. Or from the shell:
+
+```console
+$ QROOM_STATE=state qroomd pair                       # the current code
+$ qroomd --room http://127.0.0.1:8787 --token "$T" install examples/blink.json
+$ qroomd --room http://127.0.0.1:8787 --token "$T" trial
+$ qroomd --room http://127.0.0.1:8787 --token "$T" promote
+$ qroomd logs --state state                           # the log, chain verified
+```
+
+For a model that lives elsewhere, give the daemon a model and let it forge:
+
+```console
+$ qroomd serve --sim uno-q --approval off --model tiny=http://127.0.0.1:8080/v1/chat/completions
+$ qroomd --room http://127.0.0.1:8787 --token "$T" forge examples/forge-task.json
+```
+
+And for an agent that lives elsewhere (Claude Desktop, an IDE, anything that
+speaks MCP), point it at the running daemon:
+
+```console
+$ qroomd --room http://192.168.1.50:8787 --token "$T" mcp    # MCP on stdio
+```
+
+## Layout
+
+| Crate | What it is | Tests |
+| --- | --- | --- |
+| `qroom-core` | the strict JSON reader, SHA-256/SHA-1/base64, the hash-chained log, board profiles, manifests, perms, vitality | 42 |
+| `qroom-hal` | the `Bridge` to the real-time plane, the sketch compiler, the simulator | 16 |
+| `qroom-forge` | **the kernel**: actions, sessions and pairing, approvals, the app supervisor and watchdog, the forge loop, experience | 14 + 19 |
+| `qroom-net` | HTTP/1.1, WebSocket (RFC 6455), mDNS, the OpenAI-shaped model client — all from scratch on std | 13 + 7 |
+| `qroom-mcp` | the room's actions as MCP tools (JSON-RPC over stdio) | 4 |
+| `qroomd` | the daemon, the CLI and the single-file LAN page | 3 + 4 |
+
+Documents: [docs/CHARTER.md](docs/CHARTER.md) is the decision record — planes,
+verified hardware with every claim tagged, the security model, what is
+simulated, the phases and the traps. [docs/PROTOCOL.md](docs/PROTOCOL.md) is
+the wire: HTTP, WebSocket, manifests and sketches, MCP tools, mDNS records, log
+lines. [docs/THOR.md](docs/THOR.md) is the Thor and UNO Q measurement note.
+[docs/INTEGRATION.md](docs/INTEGRATION.md) is how a Q room sits under the
+vessel converters and the Quilt sheet. [docs/qroomd.service](docs/qroomd.service)
+is a strict systemd unit.
+
+## Status
+
+| Phase | State |
+| --- | --- |
+| **P0 — the kernel and its contract, measured on a simulator** | **done, 0.1** (this) |
+| P1 — the hardware phase: the `arduino-router` bridge (MessagePack-RPC over the Linux↔MCU link), probes on a real UNO Q, timings, a cross build that runs on the board | next |
+| P2 — the model phase: a live local model, a curriculum of forge runs, what the trace memory is worth | after |
+| P3 — the ecosystem: roles for PLATO, FLUX, quilt, exocortex, git-agent, engine-ensign | after |
+
+## Lineage
+
+Inspired by [OpenRoom](https://github.com/SuperInstance/OpenRoom) (MiniMax's
+project, MIT-licensed), whose idea
+this keeps — a room as a resident thing with a thin "door" — and whose setting
+it leaves: OpenRoom is browser-local, QRoom is a board's own kernel. Every line
+here is written from scratch for this project.
+
+## License
+
+MIT. Copyright (c) 2027 SuperInstance.

@@ -1,0 +1,23 @@
+{
+  "app": "nightlight",
+  "version": "0.1.0",
+  "title": "Night light",
+  "brief": "The LED comes on while the button (D2) is pressed and is off otherwise. Tick every 20 ms.",
+  "ram_mb": 0,
+  "storage_mb": 1,
+  "flash_kb": 4,
+  "health": {
+    "settle_ms": 100,
+    "heartbeat_ms": 500,
+    "watchdog_ms": 5000,
+    "tests": [
+      {
+        "name": "button",
+        "steps": [
+          { "set": { "pin": "D2", "level": "high" } },
+          { "expect": { "pin": "LED", "level": "high", "within_ms": 300 } }
+        ]
+      }
+    ]
+  }
+}

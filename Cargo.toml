@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/qroom-core",
+  "crates/qroom-hal",
+  "crates/qroom-net",
+  "crates/qroom-forge",
+  "crates/qroom-mcp",
+  "crates/qroomd",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+license = "MIT"
+repository = "https://github.com/SuperInstance/qroom"
+
+[workspace.dependencies]
+qroom-core = { path = "crates/qroom-core", version = "0.1.0" }
+qroom-hal = { path = "crates/qroom-hal", version = "0.1.0" }
+qroom-net = { path = "crates/qroom-net", version = "0.1.0" }
+qroom-forge = { path = "crates/qroom-forge", version = "0.1.0" }
+qroom-mcp = { path = "crates/qroom-mcp", version = "0.1.0" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"

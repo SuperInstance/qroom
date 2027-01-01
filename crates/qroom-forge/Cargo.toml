@@ -1,0 +1,12 @@
+[package]
+name = "qroom-forge"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "QRoom room kernel — the kernel itself: sessions, app supervisor, watchdog, forge loop, experience"
+
+[dependencies]
+qroom-core.workspace = true
+qroom-hal.workspace = true
