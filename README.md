@@ -216,6 +216,45 @@ is a chain-only oracle — it passes bodies whose own `seq` lies or that are not
 canonical, which the kernel and the walker cut (see §8 and the fixture
 manifests).
 
+## The simulation page (replay tier, L3)
+
+`web/sim/` is the page Casey asked for: a robot drawn from the observation
+tape, with the pipeline spreadsheet beside it. It is static, dependency-free
+(no npm, no CDN, no framework) and **replay only** — the public tier never
+holds a writable kernel, and the page has no code path that could create one.
+
+What it shows, and where every number comes from:
+
+| On the page | Comes from |
+| --- | --- |
+| one row per stage (`stage`, `index`, `of`, `note`, `ops`, `gated`, `latched`, `latched_after`, chain hash) | a `pipeline.stage` event of the room log |
+| the robot, its joints, its gauges, its input lamps | an `obs.frame` of the observation tape (`frame.data.mcu.pins`) |
+| a joint angle | `duty / 255 * the profile's declared span_deg` — a **drawing of duty, never an encoder reading** |
+| the refusal codes (`approval_required`, `approval_denied`, `latched`, `key_required`, `out_of_range`, `no_pin`, `unknown_stage`, `no_profile`) | the recorded receipts (a refusal leaves no event, so its code exists nowhere else) |
+| the gaps | the tape's own sequence numbers and `ms` |
+
+The law it keeps: the chain is walked **before** anything is drawn. A broken
+room log, a broken tape or a byte that does not match the bundle manifest's
+digest makes the page refuse — it renders no SVG and no rows and says which
+walker verdict stopped it. Between two frames the page says that nothing is
+proven: it prints the gap in milliseconds and in kernel ticks, and it does not
+draw motion it cannot point at a frame for.
+
+`web/sim/fixtures/` holds three replay bundles recorded from a real `qroomd` by
+`tools/l3-page/gen/capture.mjs` (the room log, the observation tape and the
+kernel's own receipts, verbatim, with their sha256s in each manifest). The
+tests are `tools/l3-page/kat.mjs` (546 checks: stage rows, pins, angles inside
+their declared spans, refusal codes, byte-stable golden summaries, and the
+three refusal paths — broken chain, broken tape, digest mismatch) and
+`tools/l3-page/browser-stub.mjs` (the page's own code path in a bare vm page
+context, with and without DOM stubs: the verdicts must be identical).
+
+Honest limits: **nobody has seen this page rendered** — the in-app browser is
+dead on this box, so the pixel pass is Casey-gated. The manifest pins the
+bytes and the chain proves the log, but neither proves the manifest: there is
+no root of trust. And a profile that declares no `span_deg` gets **no angle at
+all** on the page — only the duty the tape recorded.
+
 ## Status
 
 | Phase | State |

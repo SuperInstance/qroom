@@ -19,10 +19,11 @@
  *
  * Usage: node tools/l3-page/kat.mjs [--bless]
  */
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { createServer } from "node:http";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, "..", "..");
@@ -224,6 +225,38 @@ const tam = await QroomSim.buildModel(tampered);
 eq(tam.ok, false, "a digest mismatch is refused");
 eq(tam.canDraw, false, "a digest mismatch cannot be drawn");
 ok(tam.problems.some((p) => p.code === "digest_mismatch"), "the refusal names the digest mismatch");
+
+/* ------- the page works when it is actually SERVED ------------------- */
+/* The stub injects bytes; the real page fetches them. This last check serves
+   web/sim/ over HTTP on 127.0.0.1 and runs the page's own boot with its
+   DEFAULT fetch path, so the wiring a browser uses is the wiring that is
+   tested. The server binds 127.0.0.1 only and is closed before the run ends. */
+console.log("- the page, served over HTTP on 127.0.0.1 (the default fetch path)");
+const SIM_DIR = join(REPO, "web", "sim");
+const server = createServer((req, res) => {
+  const rel = decodeURIComponent(String(req.url).split("?")[0]).replace(/^[/]+/, "");
+  const p = join(SIM_DIR, rel);
+  if (!p.startsWith(SIM_DIR) || !existsSync(p) || !statSync(p).isFile()) {
+    res.writeHead(404, { "content-type": "text/plain" });
+    res.end("not found");
+    return;
+  }
+  res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+  res.end(readFileSync(p));
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const port = server.address().port;
+ok(server.address().address === "127.0.0.1", "the test server binds 127.0.0.1 only");
+const served = await QroomSim.boot({
+  doc: null,
+  basePath: "http://127.0.0.1:" + port + "/fixtures/",
+  bundleId: "arm-6dof-pick-place"
+});
+eq(served.model.ok, true, "the served page builds its model over HTTP");
+eq(served.model.rows.length, 7, "the served page shows the seven stage rows");
+eq(served.model.frames.length, 13, "the served page shows the thirteen tape frames");
+eq(served.model.refusals.length, 5, "the served page shows the five refusals");
+await new Promise((resolve) => server.close(resolve));
 
 /* ----------------------------------------------------------------- done */
 
