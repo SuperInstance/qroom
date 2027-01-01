@@ -2,10 +2,13 @@
 //!
 //! Every line is `<json body> <hex sha-256>\n`. The hash of line *n* covers
 //! the hash of line *n-1*, a domain tag, and the body bytes, so a changed,
-//! removed or reordered line breaks every later line. On open, the log is
-//! replayed and verified; a torn tail (power loss mid-write) or a tampered
-//! line is cut off at the last good line and the repair is reported — the
-//! kernel never reasons past a break in the chain.
+//! removed or reordered line breaks every later line. The body must be the
+//! canonical serialization of its own fields (lines written here always
+//! are; a hand-written line that hashes right but does not round-trip is
+//! refused like any other break). On open, the log is replayed and verified;
+//! a torn tail (power loss mid-write) or a tampered line stops replay at the
+//! break: the repair is reported and nothing after the break is kept or
+//! trusted — the kernel never reasons past a break in the chain.
 //!
 //! Room state is a pure fold of these events ([`crate`] keeps no other
 //! truth), so two kernels fed the same log reach the same state.
@@ -57,12 +60,23 @@ impl Event {
         Json::parse(&self.body()).unwrap_or(Json::Null)
     }
 
-    fn from_body(seq: u64, body: &[u8]) -> Result<Event, String> {
+    /// The event as the wire shows it: the body fields plus the chain hash
+    /// of its line, so a client can walk the chain without reading the file.
+    pub fn to_wire(&self, hash: &[u8; 32]) -> Json {
+        let mut j = self.to_json();
+        j.set_in_place("hash", Json::s(crate::codec::hex_encode(hash)));
+        j
+    }
+
+    /// Read an event from its body bytes. `seq` comes from the *body*, never
+    /// from position — a re-hashed line cannot rewrite its own place in the
+    /// chain silently ([`decode_line`] checks it against the position).
+    fn from_body(body: &[u8]) -> Result<Event, String> {
         let v: Json =
             Json::parse(std::str::from_utf8(body).map_err(|_| "body is not utf-8".to_string())?)
                 .map_err(|e: JsonError| e.to_string())?;
         Ok(Event {
-            seq,
+            seq: v.uint("seq").ok_or("seq")? as u64,
             mono_ms: v.uint("ms").ok_or("ms")? as u64,
             t: v.str("t").ok_or("t")?.to_string(),
             kind: v.str("kind").ok_or("kind")?.to_string(),
@@ -167,6 +181,20 @@ impl EventLog {
         data: Json,
         stamp: Stamp,
     ) -> io::Result<Event> {
+        self.append_hashed(kind, actor, data, stamp)
+            .map(|(ev, _)| ev)
+    }
+
+    /// Append an event and return it with the chain hash of its line — the
+    /// value the HTTP/WS wire ships as `hash`, so every producer of wire
+    /// events uses the same number a verifier recomputes.
+    pub fn append_hashed(
+        &mut self,
+        kind: &str,
+        actor: &str,
+        data: Json,
+        stamp: Stamp,
+    ) -> io::Result<(Event, [u8; 32])> {
         let seq = self.events.len() as u64 + 1;
         let ev = Event {
             seq,
@@ -187,12 +215,17 @@ impl EventLog {
             self.file.sync_data()?;
         }
         self.events.push((ev.clone(), h));
-        Ok(ev)
+        Ok((ev, h))
     }
 
     /// Events in order.
     pub fn events(&self) -> impl Iterator<Item = &Event> {
         self.events.iter().map(|(e, _)| e)
+    }
+
+    /// Events in order, each with the chain hash of its line.
+    pub fn events_hashed(&self) -> impl Iterator<Item = (&Event, &[u8; 32])> {
+        self.events.iter().map(|(e, h)| (e, h))
     }
 
     /// The event at `seq` (1-based).
@@ -257,12 +290,20 @@ fn decode_line(line: &[u8], head: &[u8; 32], expect_seq: u64) -> Result<(Event, 
     if computed != stored {
         return Err("hash mismatch: the line or an earlier one was changed".to_string());
     }
-    let ev = Event::from_body(expect_seq, body)?;
+    let ev = Event::from_body(body)?;
     if ev.seq != expect_seq {
         return Err(format!(
             "seq {} out of order, expected {}",
             ev.seq, expect_seq
         ));
+    }
+    // A body must be the canonical serialization of its own fields. The
+    // chain hash covers raw bytes, so a hand-written line that hashes right
+    // but does not round-trip (spacing, number form, key order) would let
+    // the fold and the verifier disagree — it is cut and reported like any
+    // other break. Lines written by `append` always round-trip.
+    if ev.body().as_bytes() != body {
+        return Err("body is not canonical (it did not round-trip)".to_string());
     }
     Ok((ev, computed))
 }
