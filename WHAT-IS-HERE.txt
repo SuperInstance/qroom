@@ -25,7 +25,7 @@ qroom 0.1.0 — what is in this tree
   the kernel thread, so a promoted sketch heartbeats while the room is idle.
 
   Measured on the Thor (Jetson AGX, aarch64, rust stable 1.101.0 and the
-  declared MSRV 1.75): 161 tests / 15 result blocks passing on stable and
+  declared MSRV 1.75): 163 tests / 18 result blocks passing on stable and
   on 1.75.0 with --locked, 0 external crates, 0 unsafe
   (forbid(unsafe_code) in every crate), clippy --all-targets -D warnings
   silent, cargo fmt clean. The original 0.1 x86_64 archive measured 122

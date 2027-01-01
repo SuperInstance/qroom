@@ -64,7 +64,7 @@ in this table is projected from a design.
 | LAN page | rendered in headless Chrome at 1280×900 and 390×844: paired, staged, trialled, promoted, granted an approval, **0 console errors, 0 px horizontal overflow** |
 | Cross target | every crate **compiles** for `aarch64-unknown-linux-gnu`; linking is not verified (no aarch64 toolchain here) |
 | Thor aarch64 | Native clean rebuild on Jetson AGX Thor: **123 passed, 0 failed** in 14 suites; clippy `-D warnings` silent; `cargo fmt --check` clean. Release `qroomd` is an aarch64 binary. See [docs/THOR.md](docs/THOR.md). |
-| Hardware zoo (L1, Thor) | **161 passed, 0 failed** in 15 result blocks on stable 1.101.0 **and** on MSRV 1.75.0 (`--locked`); clippy `-D warnings` silent, fmt clean. Five sim profiles with pinned digests, `pipeline.stage`, danger gates, and the observation tape: docs/ZOO.md |
+| Hardware zoo (L1, Thor) | **163 passed, 0 failed** in 18 result blocks on stable 1.101.0 **and** on MSRV 1.75.0 (`--locked`); clippy `-D warnings` silent, fmt clean. Five sim profiles with pinned digests, `pipeline.stage`, danger gates, and the observation tape: docs/ZOO.md |
 | Live UNO Q probe | `qroomd probe` on serial `577674802` reported `model=uno-q`, Debian 13, RAM 3669 MB, storage 29820 MB. MCU plane remains the simulator. |
 | End to end | `qroomd serve` → page → stage → trial → promote; `qroomd … mcp` over stdio against the running daemon; `qroomd … forge` through a canned OpenAI-compatible model server |
 
