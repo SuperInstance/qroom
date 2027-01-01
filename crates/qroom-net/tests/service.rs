@@ -245,9 +245,9 @@ fn one_token_carries_the_whole_room() {
     let (s, j) = l.get("/room", Some(&o));
     assert_eq!(s, 200);
     assert_eq!(j.str("room"), Some(l.kernel.room_id.as_str()));
-    assert_eq!(j.list("actions").unwrap().len(), 23);
+    assert_eq!(j.list("actions").unwrap().len(), 24);
     let (s, j) = l.get("/actions", Some(&o));
-    assert_eq!((s, j.as_arr().unwrap().len()), (200, 23));
+    assert_eq!((s, j.as_arr().unwrap().len()), (200, 24));
     let (s, j) = l.post("/rpc", r#"{"action":"app.install","args":null}"#, Some(&o));
     assert_eq!(
         (s, j.bool("ok"), j.str("code")),
@@ -514,7 +514,13 @@ fn the_websocket_is_a_view() {
     while kinds.len() < 3 {
         match c.recv().unwrap() {
             Message::Text(t) => {
-                kinds.push(Json::parse(&t).unwrap().str("kind").unwrap().to_string())
+                let j = Json::parse(&t).unwrap();
+                // Observation tape frames ride the same subscription; they
+                // are the sim tape, not room mutations, and never count here.
+                if j.bool("observation") == Some(true) {
+                    continue;
+                }
+                kinds.push(j.str("kind").unwrap().to_string())
             }
             m => panic!("{m:?}"),
         }
