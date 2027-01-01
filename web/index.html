@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qroom — the room kernel, and a zoo of simulated boards</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         margin: 0 auto; max-width: 46rem; padding: 2.5rem 1.25rem 4rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+  .sub { color: #666; margin: 0 0 1.5rem; }
+  .banner { border: 1px solid #d0b000; background: #fff8d5; color: #4a3c00;
+            padding: .6rem .8rem; border-radius: 6px; margin: 1rem 0 1.5rem; font-size: .92rem; }
+  ul.links { list-style: none; padding: 0; margin: 0; }
+  ul.links li { margin: 0 0 1rem; }
+  ul.links a { font-weight: 600; }
+  .what { color: #555; font-size: .95rem; }
+  code { background: #eee; padding: .1rem .3rem; border-radius: 3px; font-size: .9em; }
+  footer { margin-top: 2.5rem; border-top: 1px solid #ddd; padding-top: 1rem;
+           color: #666; font-size: .88rem; }
+</style>
+</head>
+<body>
+
+<h1>qroom &middot; a room kernel, and a zoo of simulated boards</h1>
+<p class="sub">A user-space room kernel for the Arduino UNO Q, with a recorded zoo of five
+   boards, seven narrated lessons, and a chain walker that verifies every log it shows.
+</p>
+
+<div class="banner"><strong>SIMULATION &middot; REPLAY &middot; NOT REAL PINS.</strong> Every
+  board on this page is a simulated board. Every log is a recorded session. This build is
+  static: it has no writable endpoint, and no code path that could create one.</div>
+
+<ul class="links">
+  <li><a href="sim/index.html">the hardware zoo &#8594;</a>
+    <div class="what">Five recorded rooms &mdash; uno-q, arm-6dof, rover-2wd, forge-line,
+    gantry-estop &mdash; each drawn from its observation tape, with the pipeline sheet, the
+    refusals and the log beside it.</div></li>
+  <li><a href="sim/tutorials.html">the seven tutorials &#8594;</a>
+    <div class="what">T1 a room boots &middot; T2 knock and introduce &middot; T3 caps vs
+    perms &middot; T4 forge a task &middot; T5 the log is the state &middot; T6 danger and
+    approval &middot; T7 an agent visits. Every claim in the narration is machine-checked
+    against the fixture it is shown beside.</div></li>
+  <li><a href="receipts.json">the deploy receipts &#8594;</a>
+    <div class="what">The sha256 and byte count of every file published in this build, and
+    the commit it was cut from.</div></li>
+</ul>
+
+<footer>
+  <p>This is the <strong>public tier</strong>: static files, replay only, nobody may write.
+     The <strong>LAN tier</strong> is a different build &mdash; it lives in a separate tree,
+     binds <code>127.0.0.1</code> only, and is never published here. A public writable
+     robot simulator is an abuse magnet, so the public one cannot write at all.</p>
+  <p>Where a frame is missing, the page says so instead of interpolating. Where the chain
+     walk finds a break, it draws the trust boundary at the break.</p>
+</footer>
+
+</body>
+</html>
