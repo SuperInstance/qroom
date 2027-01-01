@@ -1,0 +1,66 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --workspace --locked
+
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.75.0 --profile minimal
+      - run: cargo +1.75.0 test --workspace --locked
+
+  sim-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build the daemon
+        run: cargo build --release -p qroomd --locked
+      - name: serve the sim board, pair, stage blink, fold and verify the log
+        env:
+          STATE: /tmp/qroom-ci-smoke
+        run: |
+          set -euo pipefail
+          B=./target/release/qroomd
+          mkfifo /tmp/qroom-stdin
+          (sleep 120 > /tmp/qroom-stdin &) ; \
+          $B --state "$STATE" serve --sim uno-q --approval off --no-mdns \
+            --pairing-code 90210 --listen 127.0.0.1:8787 --until-stdin-close \
+            < /tmp/qroom-stdin > /tmp/qroom-banner.json 2>/tmp/qroom-serve.err &
+          DAEMON=$!
+          trap 'kill $DAEMON 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            curl -fsS http://127.0.0.1:8787/health >/dev/null 2>&1 && break
+            sleep 0.25
+          done
+          curl -fsS http://127.0.0.1:8787/health
+          TOKEN=$(curl -fsS -X POST http://127.0.0.1:8787/session \
+            -d '{"code":"90210","role":"owner","name":"ci"}' \
+            | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+          test -n "$TOKEN"
+          $B --room http://127.0.0.1:8787 --token "$TOKEN" install examples/blink.json
+          $B --room http://127.0.0.1:8787 --token "$TOKEN" rpc log.head \
+            | grep -q '"verified": *true'
+          $B logs --state "$STATE" --limit 1 > /dev/null
+          kill $DAEMON
+          # the log must fold clean after a stop, with no repair needed
+          $B logs --state "$STATE" --limit 1 > /dev/null
