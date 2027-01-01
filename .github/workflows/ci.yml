@@ -1,3 +1,29 @@
+# CI for qroom — the gates the kernel promises, enforced by the repo.
+#
+# The action pins moved off the deprecated Node 20 majors on 2027-01-01.
+# The v4 pins (actions/checkout@v4, actions/setup-node@v4) target Node 20, which
+# the runners now force onto Node 24 and will eventually remove; every job on
+# this file announced that deprecation on its first run. The v7 majors were
+# verified to resolve AND to have a published release before the pin was
+# written:
+#   actions/checkout  v7 -> v7.0.0, v7.0.1   (ref 3d3c42e5aac5ba805825da76410c181273ba90b1)
+#   actions/setup-node v7 -> v7.0.0, v7.1.0, v7.2.0
+# The siblings already carry the same shape: erised-exocortex, jev-garden.
+#
+# The node version stays pinned where a job depends on byte-exact output: the
+# JS-oracle job must observe the goldens with the node the goldens were
+# recorded with, so bumping node there deliberately REDS the job until the
+# goldens are re-observed.
+#
+# Rules this file obeys:
+#   * First-party actions only. rust-lang/simple-setup-rust does not exist —
+#     the runners ship rustup, so the MSRV toolchain is installed with
+#     `rustup toolchain install`.
+#   * permissions: contents: read.
+#   * The public tier is replay-only. The `tutorials` job runs
+#     tools/l4-tutorials/public-build.mjs, which fails if any write-capable
+#     construct (XMLHttpRequest, sendBeacon, a non-GET fetch, a quoted write
+#     verb) or any live/ file appears in the published web/ tree.
 name: ci
 
 on:
@@ -12,21 +38,21 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: cargo test --workspace --locked
 
   page:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: the page tier carries zero npm dependencies
@@ -48,8 +74,8 @@ jobs:
   tutorials:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: the tutorial tier carries zero npm dependencies
@@ -69,17 +95,17 @@ jobs:
   msrv:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup toolchain install 1.75.0 --profile minimal
       - run: cargo +1.75.0 test --workspace --locked
 
   sim-smoke:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: build the daemon
         run: cargo build --release -p qroomd --locked
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: the chain walker's three-way KAT (walker vs manifest vs the qroomd logs oracle)
