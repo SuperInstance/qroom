@@ -1,0 +1,70 @@
+{
+  "schema": "qroom-sim-profile/v0",
+  "id": "forge-line",
+  "label": "forge conveyor line (simulated)",
+  "sim": "SIMULATION - sim board, not real pins; this is the forge-task story drawn as a line, not a measured press",
+  "board": {
+    "model": "forge-line",
+    "arch": "aarch64",
+    "source": "sim",
+    "mpu": { "vendor": "simulated", "name": "line-controller", "cores": 1, "mhz": 0 },
+    "gpu": null,
+    "npu": null,
+    "mcu": {
+      "name": "sim-line-mcu",
+      "core": "none",
+      "mhz": 0,
+      "flash_kb": 256,
+      "ram_kb": 64,
+      "rtos": "sim",
+      "pins": [
+        { "id": "CONV", "funcs": ["digital_in", "digital_out", "pwm"], "note": "conveyor belt drive" },
+        { "id": "HOPPER", "funcs": ["digital_in", "digital_out"], "note": "intake hopper gate (high = open)" },
+        { "id": "ST_WORK", "funcs": ["digital_in", "digital_out"], "note": "work station engaged" },
+        { "id": "ST_HEAT", "funcs": ["digital_in", "digital_out"], "note": "heat station on" },
+        { "id": "ST_PRESS", "funcs": ["digital_in", "digital_out"], "note": "press ram engaged (danger)" },
+        { "id": "QC_OK", "funcs": ["digital_in", "digital_out"], "note": "quality gate passed" },
+        { "id": "OUTFEED", "funcs": ["digital_in", "digital_out"], "note": "outfeed chute open" },
+        { "id": "JAM", "funcs": ["digital_in"], "note": "belt jam sensor (high = jammed)" },
+        { "id": "LED", "funcs": ["digital_out"], "note": "line running light" }
+      ],
+      "buses": []
+    },
+    "os": "simulated",
+    "ram_mb": 256,
+    "storage_mb": 1024,
+    "caps": ["gpio_read", "gpio_write", "led", "pwm", "rtos_sketch", "toolchain_c", "toolchain_cpp"],
+    "toolchains": ["c", "cpp"],
+    "model_tiers": ["remote-api"],
+    "unverified": ["simulated board: stations and belt are declared, not measured"],
+    "probed_at": null
+  },
+  "actuators": [
+    { "pin": "CONV", "kind": "pwm", "label": "conveyor belt", "min": 0, "max": 255, "span_deg": null },
+    { "pin": "HOPPER", "kind": "digital", "label": "hopper gate", "min": 0, "max": 1, "span_deg": null },
+    { "pin": "ST_WORK", "kind": "digital", "label": "work station", "min": 0, "max": 1, "span_deg": null },
+    { "pin": "ST_HEAT", "kind": "digital", "label": "heat station", "min": 0, "max": 1, "span_deg": null },
+    { "pin": "ST_PRESS", "kind": "digital", "label": "press ram", "min": 0, "max": 1, "span_deg": null },
+    { "pin": "QC_OK", "kind": "digital", "label": "quality gate", "min": 0, "max": 1, "span_deg": null },
+    { "pin": "OUTFEED", "kind": "digital", "label": "outfeed chute", "min": 0, "max": 1, "span_deg": null }
+  ],
+  "sensors": [
+    { "kind": "digital", "bus": 0, "addr": 0, "label": "JAM belt jam input", "quiet": false }
+  ],
+  "pipeline": ["intake", "work", "heat", "press", "qc", "outfeed"],
+  "danger": {
+    "gate_operate_on": ["ST_PRESS", "ST_HEAT", "CONV"],
+    "gated_stages": ["press", "outfeed"],
+    "ungated_stages": [],
+    "keyed_stages": [],
+    "key_pin": null,
+    "latch_on_stage": null,
+    "latch_clear_stage": null
+  },
+  "failure_modes": [
+    "jam: a sketch holding JAM high drives the conveyor to duty 0 while the tick keeps moving - the jam shows in the observation tape as belt duty 0 with the line still alive"
+  ],
+  "unverified": [
+    "no force, no heat, no timing model: the stations are digital flags"
+  ]
+}

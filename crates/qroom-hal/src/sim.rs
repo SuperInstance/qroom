@@ -26,12 +26,12 @@ fn idx(slot: Slot) -> usize {
 }
 
 #[derive(Debug, Clone)]
-struct Device {
-    bus: u8,
-    addr: u8,
-    temp_c: f64,
+pub(crate) struct Device {
+    pub(crate) bus: u8,
+    pub(crate) addr: u8,
+    pub(crate) temp_c: f64,
     /// Resolution of the register: a TC74-style sensor reports 0.25 °C steps.
-    quantum: f64,
+    pub(crate) quantum: f64,
 }
 
 /// A simulated MCU, built from a board profile.
@@ -118,6 +118,13 @@ impl SimBridge {
     /// Stop the MCU as if a fault hit, without changing any pin.
     pub fn inject_halt(&mut self, reason: &str) {
         self.halt(reason);
+    }
+
+    /// Replace the simulated I²C devices with these. Used by sim profiles:
+    /// a quiet sensor in the profile stays absent here — that absence is
+    /// the missing-heartbeat shape, decided by the data, not by a test hook.
+    pub(crate) fn set_devices(&mut self, devices: Vec<Device>) {
+        self.devices = devices;
     }
 
     /// Whether the running sketch (if any) has claimed `pin`.
