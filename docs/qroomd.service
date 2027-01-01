@@ -2,9 +2,17 @@
 #
 # The state directory is StateDirectory=qroom -> /var/lib/qroom.
 #
+# --state must say so. The daemon's default state directory is the RELATIVE
+# path "state", so under systemd (working directory /) with ProtectSystem=
+# strict it tried to open /state and died with "cannot open the room in
+# state: Read-only file system (os error 30)". Point it at the state
+# directory the unit already declares.
+#
 # The daemon binds --listen on serve. Keep it on loopback unless the room is
 # deliberately a LAN room: the trust root is a six-digit pairing code, so the
 # bind address is part of the security model, not a detail.
+# The bind is written out here rather than left to the default: a LAN room
+# (--listen 0.0.0.0:8787) has to be an explicit, visible edit of this file.
 # `--sim` below is what runs today; when the arduino-router bridge lands,
 # replace it with the real bridge flag. Nothing here is a sandbox for
 # --shell: enabling shell.exec means you want DynamicUser, ProtectSystem
@@ -16,7 +24,7 @@ After=network.target
 
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/qroomd serve --sim uno-q --approval required --no-mdns
+ExecStart=/usr/local/bin/qroomd --state /var/lib/qroom serve --sim uno-q --approval required --no-mdns --listen 127.0.0.1:8787
 Restart=on-failure
 RestartSec=2
 StateDirectory=qroom
