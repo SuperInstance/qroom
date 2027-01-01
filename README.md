@@ -64,6 +64,7 @@ in this table is projected from a design.
 | LAN page | rendered in headless Chrome at 1280×900 and 390×844: paired, staged, trialled, promoted, granted an approval, **0 console errors, 0 px horizontal overflow** |
 | Cross target | every crate **compiles** for `aarch64-unknown-linux-gnu`; linking is not verified (no aarch64 toolchain here) |
 | Thor aarch64 | Native clean rebuild on Jetson AGX Thor: **123 passed, 0 failed** in 14 suites; clippy `-D warnings` silent; `cargo fmt --check` clean. Release `qroomd` is an aarch64 binary. See [docs/THOR.md](docs/THOR.md). |
+| Hardware zoo (L1, Thor) | **161 passed, 0 failed** in 15 result blocks on stable 1.101.0 **and** on MSRV 1.75.0 (`--locked`); clippy `-D warnings` silent, fmt clean. Five sim profiles with pinned digests, `pipeline.stage`, danger gates, and the observation tape: docs/ZOO.md |
 | Live UNO Q probe | `qroomd probe` on serial `577674802` reported `model=uno-q`, Debian 13, RAM 3669 MB, storage 29820 MB. MCU plane remains the simulator. |
 | End to end | `qroomd serve` → page → stage → trial → promote; `qroomd … mcp` over stdio against the running daemon; `qroomd … forge` through a canned OpenAI-compatible model server |
 
@@ -132,6 +133,26 @@ $ qroomd --room http://127.0.0.1:8787 --token "$T" promote
 $ qroomd logs --state state                           # the log, chain verified
 ```
 
+### The hardware zoo — five simulated pieces, one per room
+
+`serve --sim-profile NAME` makes the room one of five simulated hardware
+pieces: `uno-q` (the bench above), `arm-6dof` (six joints, pick-place
+pipeline), `rover-2wd`, `forge-line`, `gantry-estop` (estop → latched stop →
+keyed reset). Every piece is SIMULATION — its own daemon, state directory,
+danger gate on actuator operate, pipeline stages that land as room events,
+and an observation tape (`observations.jsonl`) that lets a page draw motion
+from records, never from guesses. The profiles are committed data with
+pinned digests; the whole contract is in [docs/ZOO.md](docs/ZOO.md).
+
+```console
+$ cargo run --release -p qroomd -- --state arm serve --sim-profile arm-6dof --no-mdns
+$ qroomd --room http://127.0.0.1:8787 --token "$T" install examples/arm-pick-place.json
+$ qroomd --room http://127.0.0.1:8787 --token "$T" rpc pipeline.stage \
+    '{"stage":"home","ops":[{"pin":"J1","duty":128}]}'   # gated: waits for the owner
+$ qroomd --state arm logs --observations                  # the sim tape, chain verified
+```
+
+
 For a model that lives elsewhere, give the daemon a model and let it forge:
 
 ```console
@@ -150,12 +171,12 @@ $ qroomd --room http://192.168.1.50:8787 --token "$T" mcp    # MCP on stdio
 
 | Crate | What it is | Tests |
 | --- | --- | --- |
-| `qroom-core` | the strict JSON reader, SHA-256/SHA-1/base64, the hash-chained log, board profiles, manifests, perms, vitality | 43 |
-| `qroom-hal` | the `Bridge` to the real-time plane, the sketch compiler, the simulator | 16 |
-| `qroom-forge` | **the kernel**: actions, sessions and pairing, approvals, the app supervisor and watchdog, the forge loop, experience | 14 + 19 |
-| `qroom-net` | HTTP/1.1, WebSocket (RFC 6455), mDNS, the OpenAI-shaped model client — all from scratch on std | 13 + 7 |
+| `qroom-core` | the strict JSON reader, SHA-256/SHA-1/base64, the hash-chained log, board profiles, manifests, perms, vitality | 43 + 13 |
+| `qroom-hal` | the `Bridge` to the real-time plane, the sketch compiler, the simulator, the zoo sim profiles | 16 + 6 |
+| `qroom-forge` | **the kernel**: actions, sessions and pairing, approvals, the app supervisor and watchdog, the forge loop, experience, the pipeline and the observation tape | 14 + 25 + 10 |
+| `qroom-net` | HTTP/1.1, WebSocket (RFC 6455), mDNS, the OpenAI-shaped model client — all from scratch on std | 8 + 13 |
 | `qroom-mcp` | the room's actions as MCP tools (JSON-RPC over stdio) | 4 |
-| `qroomd` | the daemon, the CLI and the single-file LAN page | 3 + 4 |
+| `qroomd` | the daemon, the CLI and the single-file LAN page | 3 + 6 |
 
 Documents: [docs/CHARTER.md](docs/CHARTER.md) is the decision record — planes,
 verified hardware with every claim tagged, the security model, what is
