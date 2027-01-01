@@ -1,0 +1,56 @@
+{
+  "schema": "qroom-l3-replay/v1",
+  "id": "gantry-estop-latch",
+  "label": "gantry-estop - the estop latches the room, the keyed reset clears it",
+  "tier": "replay",
+  "profile": "gantry-estop",
+  "sim": null,
+  "room": "7e3575d34fcf",
+  "recorded": "2027-01-01T06:52:50.449Z",
+  "kernel": {
+    "version": "0.1.0",
+    "sha": "e6270dcaf17e8e07014dec4d622f39d4c8c618c7"
+  },
+  "banner": {
+    "room": "7e3575d34fcf",
+    "listen": "http://127.0.0.1:8802",
+    "board": "gantry-estop",
+    "board_source": "sim",
+    "profile": "gantry-estop",
+    "sim": "SIMULATION - sim board, not real pins; the sim-key is a digital pin, not a physical key switch",
+    "observation": "observations.jsonl",
+    "mcu_plane": "simulator",
+    "sim_clock": "live",
+    "approval": "required",
+    "shell": false,
+    "pairing_code": "90213",
+    "mdns": "off",
+    "state": "/tmp/qroom-l3-capture-gantry-estop-latch",
+    "page": "http://127.0.0.1:8802/"
+  },
+  "provenance": {
+    "recorded_by": "tools/l3-page/gen/capture.mjs",
+    "daemon": "qroomd serve --sim-profile gantry-estop",
+    "listen": "127.0.0.1:8802",
+    "commands": "HTTP /session + /rpc against the real daemon; the receipts are the kernel's own JSON",
+    "note": "recorded from a running kernel; the L2 golden fixtures were not touched"
+  },
+  "files": {
+    "events.log": {
+      "sha256": "e52404fa8660ff82cf484c6346770789a6e355b7082c26e04aee6be86101e5be",
+      "bytes": 3932
+    },
+    "observations.jsonl": {
+      "sha256": "00a8f36586040e42bc7caa611783952b34e0b23ba6f3ad7a51f22b099edc9efd",
+      "bytes": 5640
+    },
+    "calls.jsonl": {
+      "sha256": "35976c080cfd640b0a4ae5ac77e025d256db1bcadecde93f05b52f837d4e237c",
+      "bytes": 3760
+    },
+    "profile.json": {
+      "sha256": "403e7264e85f46fb4132f3cb0a9bd737a81b9e74f87378ca8d5436a142f9df26",
+      "bytes": 2861
+    }
+  }
+}

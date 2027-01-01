@@ -1,0 +1,24 @@
+{
+  "schema": "qroom-l3-replay-index/v1",
+  "recorded": "2027-01-01T06:52:50.449Z",
+  "bundles": [
+    {
+      "id": "arm-6dof-pick-place",
+      "label": "arm-6dof - pick-place, with the owner refusing a client",
+      "profile": "arm-6dof",
+      "recorded": "2027-01-01T06:52:50.449Z"
+    },
+    {
+      "id": "gantry-estop-latch",
+      "label": "gantry-estop - the estop latches the room, the keyed reset clears it",
+      "profile": "gantry-estop",
+      "recorded": "2027-01-01T06:52:50.449Z"
+    },
+    {
+      "id": "no-profile-uno-q",
+      "label": "a room with no zoo profile - pipeline.stage is refused by name",
+      "profile": null,
+      "recorded": "2027-01-01T06:52:50.449Z"
+    }
+  ]
+}

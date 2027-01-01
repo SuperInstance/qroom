@@ -1,0 +1,56 @@
+{
+  "schema": "qroom-l3-replay/v1",
+  "id": "arm-6dof-pick-place",
+  "label": "arm-6dof - pick-place, with the owner refusing a client",
+  "tier": "replay",
+  "profile": "arm-6dof",
+  "sim": null,
+  "room": "00145a2b1673",
+  "recorded": "2027-01-01T06:52:50.449Z",
+  "kernel": {
+    "version": "0.1.0",
+    "sha": "e6270dcaf17e8e07014dec4d622f39d4c8c618c7"
+  },
+  "banner": {
+    "room": "00145a2b1673",
+    "listen": "http://127.0.0.1:8801",
+    "board": "arm-6dof",
+    "board_source": "sim",
+    "profile": "arm-6dof",
+    "sim": "SIMULATION - sim board, not real pins; joint angles are a drawing of PWM duty, not an encoder",
+    "observation": "observations.jsonl",
+    "mcu_plane": "simulator",
+    "sim_clock": "live",
+    "approval": "required",
+    "shell": false,
+    "pairing_code": "90212",
+    "mdns": "off",
+    "state": "/tmp/qroom-l3-capture-arm-6dof-pick-place",
+    "page": "http://127.0.0.1:8801/"
+  },
+  "provenance": {
+    "recorded_by": "tools/l3-page/gen/capture.mjs",
+    "daemon": "qroomd serve --sim-profile arm-6dof",
+    "listen": "127.0.0.1:8801",
+    "commands": "HTTP /session + /rpc against the real daemon; the receipts are the kernel's own JSON",
+    "note": "recorded from a running kernel; the L2 golden fixtures were not touched"
+  },
+  "files": {
+    "events.log": {
+      "sha256": "cace8759ad6b3911009b0429e627ae214e2924ac283014a9ef2d906946c7538e",
+      "bytes": 5482
+    },
+    "observations.jsonl": {
+      "sha256": "c694efd01f2b8e8a943b588213df4933e7c8600c049437aed1e72a47c84f83f9",
+      "bytes": 10489
+    },
+    "calls.jsonl": {
+      "sha256": "88af8c0daae73f2c33472b61671449fece6ea32d8c1cfd44f938630460646e98",
+      "bytes": 8627
+    },
+    "profile.json": {
+      "sha256": "8174ef703867cc17136bc592d0d0cf0d53504a59d05b5e6d7dc8fbf9915e9f38",
+      "bytes": 3713
+    }
+  }
+}
