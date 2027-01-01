@@ -705,3 +705,81 @@ fn the_page_is_told_when_the_kernel_stops() {
         "the last event the page sees is the kernel's own stop"
     );
 }
+
+/// P1: per-event hashes on the wire. `/logs` and WebSocket event frames
+/// carry each line's chain hash (`hash`) with its `seq`, so a page verifies
+/// liveness by walking hashes it can check against the file — the shape the
+/// JS chain walker (KAT'd against `qroomd logs`) consumes.
+#[test]
+fn the_wire_carries_chain_hashes_a_client_can_walk() {
+    let l = lab("wirehash", ApprovalPolicy::Off, None);
+    let t = l.owner();
+    assert_eq!(l.post("/apps", &manifest("1.0.0"), Some(&auth(&t))).0, 200);
+    assert_eq!(l.post("/apps/trial", "", Some(&auth(&t))).0, 200);
+    assert_eq!(l.post("/apps/promote", "", Some(&auth(&t))).0, 200);
+    // HTTP: every event object carries hash + seq; walk them independently.
+    let (s, j) = l.get("/logs?since=0&limit=50", Some(&auth(&t)));
+    assert_eq!(s, 200);
+    let evs = j.get("result").unwrap().list("events").unwrap().to_vec();
+    let text = std::fs::read_to_string(l.dir.join("events.log")).unwrap();
+    let mut head = [0u8; 32];
+    let mut n = 0usize;
+    for line in text.lines() {
+        let (body, _hex) = line.rsplit_once(' ').unwrap();
+        head = qroom_core::log::hash_line(&head, body.as_bytes());
+        let want = qroom_core::codec::hex_encode(&head);
+        assert_eq!(
+            evs[n].str("hash"),
+            Some(want.as_str()),
+            "log event {}",
+            n + 1
+        );
+        assert_eq!(evs[n].uint("seq"), Some((n + 1) as u32));
+        n += 1;
+    }
+    assert_eq!(
+        n,
+        evs.len(),
+        "the wire window and the file cover the same lines"
+    );
+    assert!(n > 3, "the arc produced real events");
+    // WebSocket: a mutation that appends arrives with the same shape, and
+    // its hash is the last line's hash at that moment.
+    let mut c =
+        WsClient::connect(("127.0.0.1", l.port), &format!("/room/ws?token={t}"), &[]).unwrap();
+    let Message::Text(_snap) = c.recv().unwrap() else {
+        panic!("snapshot first")
+    };
+    c.send_text(r#"{"id":3,"action":"app.rollback","args":{"reason":"wire"}}"#)
+        .unwrap();
+    let Message::Text(rep) = c.recv().unwrap() else {
+        panic!()
+    };
+    let rep = Json::parse(&rep).unwrap();
+    assert_eq!(rep.bool("ok"), Some(true));
+    let Message::Text(ev) = c.recv().unwrap() else {
+        panic!("event frame")
+    };
+    let ev = Json::parse(&ev).unwrap();
+    let text = std::fs::read_to_string(l.dir.join("events.log")).unwrap();
+    let (body, _hex) = text.lines().last().unwrap().rsplit_once(' ').unwrap();
+    let mut head = [0u8; 32];
+    // Recompute the full chain to the new head and compare.
+    for line in text.lines() {
+        let (b, _) = line.rsplit_once(' ').unwrap();
+        head = qroom_core::log::hash_line(&head, b.as_bytes());
+    }
+    assert_eq!(
+        (ev.str("kind"), ev.uint("seq"), ev.str("hash")),
+        (
+            Some("deploy.rollback"),
+            rep.uint("seq"),
+            Some(qroom_core::codec::hex_encode(&head).as_str())
+        ),
+        "the frame proves which line it is"
+    );
+    assert!(
+        body.contains("deploy.rollback"),
+        "the last line is the rollback"
+    );
+}
