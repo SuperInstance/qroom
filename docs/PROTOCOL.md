@@ -555,8 +555,13 @@ qroomd <command> [options]      global: --state DIR  --room http://host:port  --
 
 `serve` flags: `--listen ADDR` (default `0.0.0.0:8787`), `--approval
 required|off` (default `required`), `--shell`, `--sim uno-q|ventuno-q
-[--ram MB --storage MB]`, `--model NAME=http://…`, `--model-token`,
-`--pairing-code 123456`, `--no-mdns`, `--instance NAME`, `--until-stdin-close`.
+[--ram MB --storage MB]`, `--sim-clock live|frozen` (default `live`: the
+kernel thread advances the simulated MCU plane by real elapsed time, so a
+promoted sketch heartbeats on its own and the wall watchdog sees it; `frozen`
+keeps the 0.1 artifact where only trials advance simulated time, which rolls
+a healthy app back about `watchdog_ms` after promotion), `--model
+NAME=http://…`, `--model-token`, `--pairing-code 123456`, `--no-mdns`,
+`--instance NAME`, `--until-stdin-close`.
 
 A remote command needs `--room` and `--token` (or the environment); an unknown
 flag is refused with the nearest known one ("did you mean --approval?").
@@ -564,7 +569,7 @@ Every command prints JSON on stdout and diagnostics on stderr; the exit code is
 0 on `ok`, 1 on a refusal, 2 on a usage error.
 
 `serve` prints one banner line — `{room, listen, board, board_source,
-mcu_plane, approval, shell, pairing_code, mdns, state, page}` — and the pairing
+mcu_plane, sim_clock, approval, shell, pairing_code, mdns, state, page}` — and the pairing
 code in it is the only time it is shown there: after the first pairing it has
 rotated, and `qroomd pair` is how to read the current one. It runs until a
 signal; `--until-stdin-close` is for tests and supervisors only (systemd hands a

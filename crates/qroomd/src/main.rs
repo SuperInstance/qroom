@@ -260,6 +260,7 @@ fn serve(global: Global, s: Serve) -> Result<i32, String> {
     cfg.approval = s.approval;
     cfg.shell_enabled = s.shell;
     cfg.pairing_code = s.pairing_code.clone();
+    cfg.sim_clock = s.sim_clock;
     if let Some((name, url, bearer)) = s.model {
         cfg.model = Some(std::sync::Arc::new(
             qroom_net::HttpModel::new(&name, &url, bearer.as_deref())
@@ -312,6 +313,7 @@ fn serve(global: Global, s: Serve) -> Result<i32, String> {
         ("board", Json::s(board.model.clone())),
         ("board_source", Json::s(board.source.name())),
         ("mcu_plane", Json::s("simulator")),
+        ("sim_clock", Json::s(s.sim_clock.name())),
         ("approval", Json::s(s.approval.name())),
         ("shell", Json::Bool(s.shell)),
         (
@@ -331,6 +333,9 @@ fn serve(global: Global, s: Serve) -> Result<i32, String> {
         eprintln!(
             "qroomd: simulated RAM and storage are declared, not measured (see docs/CHARTER.md)"
         );
+    }
+    if s.sim_clock == qroom_forge::kernel::SimClock::Frozen {
+        eprintln!("qroomd: the simulated MCU clock is frozen (0.1 artifact): a promoted app heartbeats only during trials, so the wall watchdog will roll it back about watchdog_ms after promotion");
     }
     // Stop on stdin EOF only when asked (tests, supervisors, pipes). A daemon
     // run the ordinary way never reads stdin: systemd hands it /dev/null, and

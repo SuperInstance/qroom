@@ -458,6 +458,10 @@ impl Bridge for SimBridge {
         }
     }
 
+    fn is_simulated(&self) -> bool {
+        true
+    }
+
     fn advance(&mut self, ms: u32) -> Vec<PinState> {
         if self.state != McuState::Running || self.running.is_none() {
             return Vec::new();

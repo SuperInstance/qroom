@@ -338,4 +338,12 @@ pub trait Bridge: Send {
     fn stimulate(&mut self, stim: Stimulus) -> Result<(), HalError>;
     /// Let `ms` pass for the MCU; returns the pins whose driven state changed.
     fn advance(&mut self, ms: u32) -> Vec<PinState>;
+
+    /// Whether this plane's time moves only when the kernel advances it
+    /// (a simulator) or on the chip's own clock (hardware). The kernel runs
+    /// the sim clock only for a simulated plane, so a hardware bridge never
+    /// has its time pushed twice.
+    fn is_simulated(&self) -> bool {
+        false
+    }
 }
