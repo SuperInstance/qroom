@@ -151,6 +151,30 @@ The only code in the repository that can issue an `approval.decide` lives in
 `live/qroom-live.js` (the `method: 'POST'` calls and the `approval.decide` rpc at
 line 88), and that file is structurally absent from the published tree.
 
+## The LAN write path, exercised
+
+The public tier is replay-only, so the page cannot show a real grant. The repo's own
+smoke drives the *same* code the LAN page's buttons drive (`live/qroom-live.js`, one
+code path and not a copy) against a real `qroomd` on loopback:
+
+```
+QROOMD=/usr/local/bin/qroomd node tools/l4-tutorials/live-smoke.mjs
+```
+
+It pairs an owner and an agent, installs an app, asks for a trial, gets
+`202 approval_required approval #3`, has the agent try to grant itself
+(`403 forbidden` — the agent does not hold `manage`), has the owner grant it, and
+runs the trial: `app.trial -> 200 pass true`. The room log then holds
+`approval.request`, `approval.decide` (approve=true) and `deploy.trial.end`, and the
+log on disk and the log over the wire agree on 15 lines.
+
+One check failed, and it is an artefact of this box rather than a leak: the smoke's
+last assertion is "no qroomd process is left running", matched by `pgrep` on the
+binary path — and the LAN tier's own service is a `/usr/local/bin/qroomd` process on
+this box. The smoke's own daemon was gone (`port 8879 is free`); the only surviving
+process was the LAN tier service. The assertion is written for a machine where
+nothing else runs qroomd; on CI runners it passes.
+
 ## Not measured here
 
 - **Not a LAN room.** The bind stayed on loopback. Nothing here says a LAN room works:
